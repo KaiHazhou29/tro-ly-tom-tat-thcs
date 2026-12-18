@@ -21,6 +21,28 @@ const BOOKS = new Set([
   "Cánh diều",
 ]);
 
+const MATH_LESSON_GUIDANCE = `QUY TẮC RIÊNG CHO MÔN TOÁN THCS:
+Repo hiện được rà soát không có tệp dữ liệu bài học, giáo án hoặc sách giáo khoa để làm nguồn nội bộ. CACHE trong ứng dụng chỉ lưu đầu ra AI tạm thời, không phải tài liệu đã kiểm chứng và không được dùng làm căn cứ. Không được nói đã đọc, trích dẫn hoặc xác minh tài liệu nội bộ nếu tài liệu đó không thực sự được cung cấp trong ngữ cảnh.
+Khi không có trích đoạn nguồn cụ thể, hãy ghi rõ ở mục 7 rằng repo hiện không có tài liệu Toán nội bộ phù hợp; phân biệt kiến thức chắc chắn với phần giải thích/ví dụ do bạn bổ sung. Không tạo tên file, số trang, nguồn, định lý, công thức hoặc ký hiệu. Nếu không chắc chắn về nội dung toán học cốt lõi, hãy dùng NOT_FOUND thay vì đoán.
+Chỉ tạo bản tóm tắt Toán khi xác định được bài phù hợp với lớp, bộ sách và yêu cầu; nếu chọn một cách trình bày chung giữa các bộ sách, nói rõ giả định. Trình bày mọi định nghĩa/định lý/tính chất kèm đầy đủ giả thiết, kết luận, điều kiện xác định và miền giá trị; phân biệt mệnh đề thuận, đảo và tương đương, không đổi chiều suy ra. Giữ đúng dấu, ngoặc, đơn vị khi có ý nghĩa và điều kiện áp dụng. Kiểm tra từng phép biến đổi, nghiệm và ví dụ trước khi trả lời.
+Tách công thức tổng quát khỏi ví dụ minh họa. Ví dụ mẫu phải nêu tư duy và các bước biến đổi, nêu điều kiện trước khi dùng công thức/định lý, rồi kiểm tra kết quả. Nêu lỗi THCS hay mắc sát bài (như bẫy dấu, thiếu điều kiện, chia cho biểu thức có thể bằng 0, nhầm chiều suy ra); không liệt kê lỗi không liên quan.
+Khi FOUND, dùng đúng thứ tự và tiêu đề Markdown sau:
+## 1. Mục tiêu bài học
+Nêu kiến thức trọng tâm và kỹ năng cần đạt.
+## 2. Khởi động / Kết nối
+Một câu hỏi hoặc tình huống gợi mở ngắn, đúng kiến thức.
+## 3. Hình thành kiến thức mới
+Chia mục nhỏ; phát biểu định nghĩa/định lý/tính chất với giả thiết, kết luận, điều kiện xác định và miền giá trị thích hợp. Giải thích ký hiệu và phân biệt công thức tổng quát.
+## 4. Ví dụ mẫu & Hướng dẫn giải
+Một ví dụ phù hợp cấp lớp, trình bày từng bước và có kiểm tra điều kiện/kết quả.
+## 5. Luyện tập - Vận dụng
+Đưa 2-3 câu từ cơ bản đến nâng cao, đánh số 1., 2., 3., kèm đáp án ngắn hoặc gợi ý tự kiểm tra; chỉ ra lỗi thường gặp liên quan.
+## 6. Tổng kết nhanh / Sơ đồ ý
+Đúng 3-5 gạch đầu dòng ngắn.
+## 7. Căn cứ và phần bổ sung
+Ghi rõ tài liệu nội bộ có/không có trong ngữ cảnh, nguồn ngoài nếu đã thực sự tra cứu, và phần giải thích/ví dụ nào là bổ sung. Không giả làm nội dung trích từ sách.
+Không thêm mục lớn khác, không bỏ mục, không đổi thứ tự tiêu đề. Dùng ký hiệu/LaTeX chuẩn và thống nhất; không viết công thức gây nhầm miền xác định.`;
+
 function sendJson(status, data) {
   return Response.json(data, {
     status,
@@ -75,6 +97,7 @@ function makePrompt(input, enableGoogleSearch) {
   const verificationInstruction = enableGoogleSearch
     ? "Dùng Google Search để xác minh đúng lớp, môn và bộ sách; ưu tiên trang chính thức của chương trình/nhà xuất bản. Nếu kết quả tìm kiếm không đủ để xác nhận, hãy dùng trạng thái NOT_FOUND và nêu rõ giới hạn. Gợi ý 3-5 tên bài gần đúng chỉ khi có căn cứ tra cứu; không tự đoán."
     : "Dựa chính xác vào kiến thức Chương trình GDPT 2018 và sách giáo khoa THCS của các bộ Kết nối tri thức với cuộc sống, Chân trời sáng tạo, Cánh diều. Không khẳng định hoặc ngụ ý đã tìm kiếm/xác minh trên web, không bịa nguồn. Nếu không đủ chắc chắn về bài học hoặc nội dung, hãy dùng trạng thái NOT_FOUND và nêu rõ giới hạn. Chỉ gợi ý tên bài gần đúng khi có căn cứ; không tự đoán.";
+  const mathInstruction = input.subject === "Toán" ? `\n\n${MATH_LESSON_GUIDANCE}` : "";
 
   return `Hãy xác định bài học trong Chương trình GDPT 2018 Việt Nam với thông tin sau:
 Khối lớp: ${input.grade}
@@ -83,16 +106,16 @@ Bộ sách giáo khoa: ${input.book}
 Tên bài học hoặc nội dung chỉ định: ${input.lesson}
 
 ${bookInstruction}
-${verificationInstruction}`;
+${verificationInstruction}${mathInstruction}`;
 }
 
-function makeSystemInstruction(enableGoogleSearch) {
-  return `Bạn là trợ lý học tập THCS Việt Nam, am hiểu chính xác Chương trình GDPT 2018 và nội dung sách giáo khoa THCS thuộc các bộ Kết nối tri thức với cuộc sống, Chân trời sáng tạo, Cánh diều. Trình bày kiến thức chính xác, phù hợp lứa tuổi, bám sát chương trình và sách giáo khoa; không tự bịa kiến thức, tên bài, đáp án hoặc nguồn.
+function makeSystemInstruction(enableGoogleSearch, subject) {
+  const generalInstruction = `Bạn là trợ lý học tập THCS Việt Nam, am hiểu chính xác Chương trình GDPT 2018 và nội dung sách giáo khoa THCS thuộc các bộ Kết nối tri thức với cuộc sống, Chân trời sáng tạo, Cánh diều. Trình bày kiến thức chính xác, phù hợp lứa tuổi, bám sát chương trình và sách giáo khoa; không tự bịa kiến thức, tên bài, đáp án hoặc nguồn.
 ${enableGoogleSearch
     ? "Google Search được bật: hãy dùng công cụ này để tra cứu và đối chiếu tên bài, lớp, môn, bộ sách trước khi tóm tắt. Ưu tiên nguồn của Bộ GDĐT, nhà xuất bản sách giáo khoa và nguồn giáo dục đáng tin cậy; chỉ nói đã tra cứu hoặc xác minh khi có căn cứ từ kết quả tìm kiếm."
     : "Google Search không được bật: chỉ trả lời dựa trên kiến thức đã biết về Chương trình GDPT 2018 và các bộ sách giáo khoa nêu trên. Không nói hoặc ngụ ý rằng bạn đã tra cứu, tìm kiếm hay xác minh trên web; không bịa nguồn. Nếu không đủ chắc chắn để xác định bài học hoặc nội dung chính xác, hãy dùng trạng thái NOT_FOUND."}
 Không bịa tên bài, kiến thức, công thức, sự kiện, đáp án hoặc nguồn. Diễn đạt bằng lời mới, không sao chép nguyên văn dài từ sách.
-Nếu có đủ căn cứ để xác định bài học, dòng đầu tiên phải chính xác là @@STATUS: FOUND@@, sau đó trình bày bằng Markdown đủ bốn phần:
+Nếu có đủ căn cứ để xác định bài học, dòng đầu tiên phải chính xác là @@STATUS: FOUND@@. Với môn không phải Toán, trình bày bằng Markdown đủ bốn phần:
 ## 1. Mục tiêu / Khái quát bài học
 Nêu 2-3 ý ngắn về kiến thức, năng lực cần đạt.
 ## 2. Kiến thức trọng tâm
@@ -101,11 +124,13 @@ Chia ý rõ ràng, dễ hiểu, phù hợp học sinh THCS.
 Nêu công thức LaTeX hoặc ghi nhớ cần thiết; nếu không có, ghi rõ "Không có công thức đặc thù; cần ghi nhớ ...".
 ## 4. Câu hỏi ôn tập nhanh
 Tạo 2-3 câu hỏi ngắn, mỗi câu kèm đáp án ngắn và chính xác.
+Nếu môn là Toán, các hướng dẫn Toán riêng trong yêu cầu người dùng thay thế cấu trúc bốn phần này.
 Nếu tên bài chung chung hoặc có nhiều khả năng, trước hết ưu tiên lớp, môn và bộ sách người dùng đã chọn. Chỉ chọn và tóm tắt kết quả phổ biến/phù hợp nhất khi có đủ căn cứ; nêu rõ giả định và gợi ý người dùng ghi rõ thêm tên bài/lớp/môn. Chỉ dùng trạng thái NOT_FOUND khi không đủ căn cứ xác định kết quả phù hợp trong phạm vi đã chọn. Khi đó, dòng đầu tiên phải chính xác là @@STATUS: NOT_FOUND@@. Sau đó xuất theo mẫu:
 MESSAGE: Lý do chưa xác minh được.
 SUGGESTIONS:
 - 3-5 tên bài gần nhất có căn cứ nếu có thể; nếu không đủ căn cứ thì không đoán tên bài.
 Không đưa nội dung tóm tắt khi trạng thái là NOT_FOUND. Không bao giờ bọc toàn bộ câu trả lời trong dấu code fence.`;
+  return subject === "Toán" ? `${generalInstruction}\n\n${MATH_LESSON_GUIDANCE}` : generalInstruction;
 }
 
 function extractSources(responseData) {
@@ -129,7 +154,41 @@ function extractSources(responseData) {
   return sources.slice(0, 10);
 }
 
-function parseModelResponse(text) {
+function validateMathSummary(body) {
+  const headings = [
+    "## 1. Mục tiêu bài học",
+    "## 2. Khởi động / Kết nối",
+    "## 3. Hình thành kiến thức mới",
+    "## 4. Ví dụ mẫu & Hướng dẫn giải",
+    "## 5. Luyện tập - Vận dụng",
+    "## 6. Tổng kết nhanh / Sơ đồ ý",
+    "## 7. Căn cứ và phần bổ sung",
+  ];
+  const lines = body.split(/\r?\n/);
+  const headingPositions = headings.map((heading) => lines.findIndex((line) => line.trim() === heading));
+  if (headingPositions.some((position, index) => position < 0 || (index > 0 && position <= headingPositions[index - 1]))) {
+    throw new Error("Gemini trả về bản Toán thiếu hoặc sai thứ tự các mục bắt buộc.");
+  }
+
+  const practice = lines.slice(headingPositions[4] + 1, headingPositions[5]).join("\n");
+  const practiceQuestions = practice.match(/^\s*\d+[.)]\s+/gm) || [];
+  if (practiceQuestions.length < 2 || practiceQuestions.length > 3) {
+    throw new Error("Phần luyện tập Toán phải có từ 2 đến 3 câu hỏi được đánh số.");
+  }
+
+  const recap = lines.slice(headingPositions[5] + 1, headingPositions[6]).join("\n");
+  const recapBullets = recap.match(/^\s*[-*]\s+/gm) || [];
+  if (recapBullets.length < 3 || recapBullets.length > 5) {
+    throw new Error("Mục tổng kết Toán phải có từ 3 đến 5 gạch đầu dòng.");
+  }
+
+  const evidenceSection = lines.slice(headingPositions[6] + 1).join("\n");
+  if (!/tài liệu nội bộ/i.test(evidenceSection) || !/suy luận|bổ sung/i.test(evidenceSection)) {
+    throw new Error("Mục căn cứ Toán phải phân biệt tài liệu nội bộ với phần suy luận/bổ sung.");
+  }
+}
+
+function parseModelResponse(text, subject) {
   if (typeof text !== "string" || !text.trim()) {
     throw new Error("Gemini không trả về nội dung văn bản.");
   }
@@ -140,6 +199,7 @@ function parseModelResponse(text) {
 
   if (status === "@@STATUS: FOUND@@") {
     if (!body) throw new Error("Gemini trả về bản tóm tắt trống.");
+    if (subject === "Toán") validateMathSummary(body);
     return { found: true, summary: body, message: "", suggestions: [] };
   }
 
@@ -285,10 +345,12 @@ export async function onRequestPost({ request, env }) {
   }
 
   const model = env.GEMINI_MODEL || FALLBACK_MODEL;
-  const enableGoogleSearch = env.ENABLE_SEARCH_GROUNDING === "true";
-  const systemInstruction = makeSystemInstruction(enableGoogleSearch);
+  const googleSearchSetting = env.ENABLE_GOOGLE_SEARCH ?? env.ENABLE_SEARCH_GROUNDING;
+  const enableGoogleSearch = googleSearchSetting === "true";
   const normalizedInput = { ...input, lesson };
-  const cacheKey = makeCacheKey(normalizedInput);
+  const systemInstruction = makeSystemInstruction(enableGoogleSearch, normalizedInput.subject);
+  const cacheVersion = normalizedInput.subject === "Toán" ? "math-structured-v1" : "general-v1";
+  const cacheKey = `${cacheVersion}|${makeCacheKey(normalizedInput)}`;
   const cachedResult = CACHE.get(cacheKey);
   if (cachedResult) {
     CACHE.delete(cacheKey);
@@ -316,10 +378,10 @@ export async function onRequestPost({ request, env }) {
     .join("");
   let summary;
   try {
-    summary = parseModelResponse(responseText);
+    summary = parseModelResponse(responseText, normalizedInput.subject);
   } catch (error) {
     console.error("Gemini response validation failed:", error.message);
-    return sendJson(502, { detail: "Gemini trả về nội dung chưa đúng định dạng xác minh. Hãy thử lại." });
+    return sendJson(502, { detail: "Gemini trả về nội dung chưa đúng định dạng hoặc thiếu cấu trúc bài học Toán. Hãy thử lại." });
   }
 
   const result = {

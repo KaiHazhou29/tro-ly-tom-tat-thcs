@@ -106,7 +106,7 @@
             <span id="button-label">Tra cứu & tóm tắt</span>
             <svg id="spinner" class="hidden h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
           </button>
-          <span class="text-xs leading-5 text-slate-500">Dùng web search; thời gian và chi phí tùy độ phức tạp của bài.</span>
+          <span class="text-xs leading-5 text-slate-500">Đối chiếu nội dung theo lớp, môn và bộ sách; thời gian xử lý có thể khác nhau.</span>
         </div>
       </form>
     </section>
@@ -177,7 +177,7 @@
       }
 
       const sourceList = Array.isArray(sources) ? sources : [];
-      const sourceHtml = sourceList.length ? `<section><h3 class="mb-3 text-lg font-bold text-ink">Nguồn tham khảo</h3><ul class="space-y-2 text-sm">${sourceList.map(source => `<li><a class="break-words text-indigo-700 underline hover:text-indigo-900" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.title)}</a></li>`).join("")}</ul></section>` : `<p class="text-xs text-slate-500">Không nhận được liên kết nguồn từ lần tra cứu này; hãy đối chiếu với sách giáo khoa.</p>`;
+      const sourceHtml = sourceList.length ? `<section><h3 class="mb-3 text-lg font-bold text-ink">Nguồn tham khảo</h3><ul class="space-y-2 text-sm">${sourceList.map(source => `<li><a class="break-words text-indigo-700 underline hover:text-indigo-900" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.title)}</a></li>`).join("")}</ul></section>` : `<p class="text-xs text-slate-500">Không có liên kết nguồn kèm theo; hãy đối chiếu với sách giáo khoa.</p>`;
       resultContent.innerHTML = `
         <section class="prose-content text-sm text-slate-700">${safeMarkdown(data.summary)}</section>
         ${data.cacheHit ? `<p class="text-xs text-emerald-700">Đã lấy kết quả từ bộ nhớ đệm.</p>` : ""}
@@ -199,8 +199,8 @@
       };
       submitButton.disabled = true;
       document.getElementById("spinner").classList.remove("hidden");
-      document.getElementById("button-label").textContent = "Đang tìm nguồn và tổng hợp...";
-      setStatus("Đang tra cứu web và tạo bản tóm tắt. Có thể mất tới vài phút.", "info");
+      document.getElementById("button-label").textContent = "Đang phân tích và tổng hợp...";
+      setStatus("Đang phân tích nội dung và tạo bản tóm tắt. Có thể mất tới vài phút.", "info");
       try {
         const response = await fetch(apiUrl("/api/summarize"), {
           method: "POST",
