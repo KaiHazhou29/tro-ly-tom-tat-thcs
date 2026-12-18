@@ -83,7 +83,37 @@ Một ví dụ phù hợp cấp lớp, trình bày từng bước và có kiểm
 Đúng 3-5 gạch đầu dòng ngắn.
 ## 7. Căn cứ và phần bổ sung
 Ghi rõ tài liệu nội bộ có/không có trong ngữ cảnh, nguồn ngoài nếu đã thực sự tra cứu, và phần giải thích/ví dụ nào là bổ sung. Không giả làm nội dung trích từ sách.
-Không thêm mục lớn khác, không bỏ mục, không đổi thứ tự tiêu đề. Dùng ký hiệu/LaTeX chuẩn và thống nhất; không viết công thức gây nhầm miền xác định.`;
+Ưu tiên đúng thứ tự tiêu đề. Các mục 3, 4, 5, 6 là phần cốt lõi cần tách rõ; mục tiêu, khởi động và căn cứ là mục phụ, có thể gộp hoặc lược bỏ nếu không phù hợp. Không tự bịa nội dung cho mục bị thiếu. Dùng ký hiệu/LaTeX chuẩn và thống nhất; không viết công thức gây nhầm miền xác định.`;
+
+const MATH_SUMMARY_SECTIONS = [
+  { key: "objectives", heading: "## 1. Mục tiêu bài học", aliases: ["muc tieu bai hoc", "muc tieu"] },
+  { key: "warmup", heading: "## 2. Khởi động / Kết nối", aliases: ["khoi dong ket noi", "khoi dong", "ket noi"] },
+  {
+    key: "knowledge",
+    heading: "## 3. Hình thành kiến thức mới",
+    aliases: ["hinh thanh kien thuc moi", "kien thuc trong tam", "kien thuc can nho", "kien thuc moi", "noi dung chinh", "kien thuc"],
+    required: true,
+  },
+  {
+    key: "example",
+    heading: "## 4. Ví dụ mẫu & Hướng dẫn giải",
+    aliases: ["vi du mau huong dan giai", "vi du va huong dan giai", "vi du huong dan giai", "vi du mau", "vi du", "huong dan giai"],
+    required: true,
+  },
+  {
+    key: "practice",
+    heading: "## 5. Luyện tập - Vận dụng",
+    aliases: ["luyen tap van dung", "bai tap van dung", "luyen tap", "bai tap", "van dung"],
+    required: true,
+  },
+  {
+    key: "recap",
+    heading: "## 6. Tổng kết nhanh / Sơ đồ ý",
+    aliases: ["tong ket nhanh so do y", "tong ket", "so do y", "ghi nho nhanh", "ghi nho"],
+    required: true,
+  },
+  { key: "evidence", heading: "## 7. Căn cứ và phần bổ sung", aliases: ["can cu va phan bo sung", "can cu", "nguon tham khao", "tai lieu tham khao"] },
+];
 
 function sendJson(response, status, data, headers = {}) {
   response.writeHead(status, {
@@ -151,7 +181,7 @@ function makeCacheKey(input) {
     .join("|");
 }
 
-function makePrompt(input) {
+function makePrompt(input, missingMathSections = []) {
   const bookInstruction = input.book === "Tự động (Tất cả bộ sách)"
     ? "Đối chiếu nội dung tương ứng với các bộ sách phổ biến; nêu rõ nếu nội dung khác nhau giữa các bộ khi có đủ căn cứ."
     : ENABLE_GOOGLE_SEARCH
@@ -161,6 +191,9 @@ function makePrompt(input) {
     ? "Dùng Google Search để xác minh đúng lớp, môn và bộ sách; ưu tiên trang chính thức của chương trình/nhà xuất bản. Nếu kết quả tìm kiếm không đủ để xác nhận, hãy dùng trạng thái NOT_FOUND và nêu rõ giới hạn. Gợi ý 3-5 tên bài gần đúng chỉ khi có căn cứ tra cứu; không tự đoán."
     : "Dựa chính xác vào kiến thức Chương trình GDPT 2018 và sách giáo khoa THCS của các bộ Kết nối tri thức với cuộc sống, Chân trời sáng tạo, Cánh diều. Không khẳng định hoặc ngụ ý đã tìm kiếm/xác minh trên web, không bịa nguồn. Nếu không đủ chắc chắn về bài học hoặc nội dung, hãy dùng trạng thái NOT_FOUND và nêu rõ giới hạn. Chỉ gợi ý tên bài gần đúng khi có căn cứ; không tự đoán.";
   const mathInstruction = input.subject === "Toán" ? `\n\n${MATH_LESSON_GUIDANCE}` : "";
+  const retryInstruction = input.subject === "Toán" && missingMathSections.length
+    ? `\n\nLẦN TẠO LẠI DUY NHẤT: Phản hồi trước chưa trình bày rõ các mục: ${missingMathSections.join(", ")}. Giữ nguyên kết luận và nội dung toán học đúng; hãy chia rõ phần kiến thức trọng tâm, ví dụ/cách giải, luyện tập và tổng kết bằng các tiêu đề dễ nhận diện. Không bỏ nội dung có ích và không tự thêm định lý/công thức chưa chắc chắn. Các mục mục tiêu, khởi động hoặc căn cứ có thể gộp/bỏ nếu không phù hợp.`
+    : "";
 
   return `Hãy xác định bài học trong Chương trình GDPT 2018 Việt Nam với thông tin sau:
 Khối lớp: ${input.grade}
@@ -169,7 +202,7 @@ Bộ sách giáo khoa: ${input.book}
 Tên bài học hoặc nội dung chỉ định: ${input.lesson}
 
 ${bookInstruction}
-${verificationInstruction}${mathInstruction}`;
+${verificationInstruction}${mathInstruction}${retryInstruction}`;
 }
 
 function extractSources(responseData) {
@@ -193,41 +226,68 @@ function extractSources(responseData) {
   return sources.slice(0, 10);
 }
 
-function validateMathSummary(body) {
-  const headings = [
-    "## 1. Mục tiêu bài học",
-    "## 2. Khởi động / Kết nối",
-    "## 3. Hình thành kiến thức mới",
-    "## 4. Ví dụ mẫu & Hướng dẫn giải",
-    "## 5. Luyện tập - Vận dụng",
-    "## 6. Tổng kết nhanh / Sơ đồ ý",
-    "## 7. Căn cứ và phần bổ sung",
-  ];
-  const lines = body.split(/\r?\n/);
-  const headingPositions = headings.map((heading) => lines.findIndex((line) => line.trim() === heading));
-  if (headingPositions.some((position, index) => position < 0 || (index > 0 && position <= headingPositions[index - 1]))) {
-    throw new Error("Gemini trả về bản Toán thiếu hoặc sai thứ tự các mục bắt buộc.");
-  }
-
-  const practice = lines.slice(headingPositions[4] + 1, headingPositions[5]).join("\n");
-  const practiceQuestions = practice.match(/^\s*\d+[.)]\s+/gm) || [];
-  if (practiceQuestions.length < 2 || practiceQuestions.length > 3) {
-    throw new Error("Phần luyện tập Toán phải có từ 2 đến 3 câu hỏi được đánh số.");
-  }
-
-  const recap = lines.slice(headingPositions[5] + 1, headingPositions[6]).join("\n");
-  const recapBullets = recap.match(/^\s*[-*]\s+/gm) || [];
-  if (recapBullets.length < 3 || recapBullets.length > 5) {
-    throw new Error("Mục tổng kết Toán phải có từ 3 đến 5 gạch đầu dòng.");
-  }
-
-  const evidenceSection = lines.slice(headingPositions[6] + 1).join("\n");
-  if (!/tài liệu nội bộ/i.test(evidenceSection) || !/suy luận|bổ sung/i.test(evidenceSection)) {
-    throw new Error("Mục căn cứ Toán phải phân biệt tài liệu nội bộ với phần suy luận/bổ sung.");
-  }
+function normalizeMathHeading(line) {
+  return line
+    .trim()
+    .replace(/^#{1,6}\s*/, "")
+    .replace(/^\*\*(.*?)\*\*$/, "$1")
+    .replace(/^\d+(?:\.\d+)*\s*[.):\-]?\s*/, "")
+    .replace(/^[ivxlcdm]+[.)]\s*/i, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
 }
 
-function parseModelResponse(text, subject) {
+function findMathSection(line) {
+  const normalized = normalizeMathHeading(line);
+  return MATH_SUMMARY_SECTIONS.find((section) => section.aliases.some(
+    (alias) => normalized === alias || normalized.startsWith(`${alias} `),
+  ));
+}
+
+function validateMathSummary(body) {
+  const sectionsWithContent = new Set();
+  let currentSection = null;
+  let currentSectionHasContent = false;
+
+  for (const line of body.split(/\r?\n/)) {
+    const section = findMathSection(line);
+    if (section) {
+      if (currentSection && currentSectionHasContent) sectionsWithContent.add(currentSection);
+      currentSection = section.key;
+      currentSectionHasContent = false;
+    } else if (currentSection && line.trim()) {
+      currentSectionHasContent = true;
+    }
+  }
+  if (currentSection && currentSectionHasContent) sectionsWithContent.add(currentSection);
+
+  return MATH_SUMMARY_SECTIONS
+    .filter((section) => section.required && !sectionsWithContent.has(section.key))
+    .map((section) => section.heading.replace(/^##\s*\d+[.)]?\s*/, ""));
+}
+
+function normalizeMathSummary(body, missingSections = []) {
+  const normalized = body.split(/\r?\n/).map((line) => {
+    const section = findMathSection(line);
+    if (!section) return line;
+    const normalizedHeading = normalizeMathHeading(line);
+    return section.aliases.includes(normalizedHeading) ? section.heading : line;
+  }).join("\n").trim();
+
+  if (!missingSections.length) return normalized;
+  const note = `> **Lưu ý về cấu trúc:** Gemini chưa tách rõ ${missingSections.join(", ")} sau một lần tạo lại. Nội dung hiện có được giữ nguyên; hãy đối chiếu hoặc bổ sung các mục còn thiếu trước khi sử dụng.`;
+  const missingHeadings = missingSections
+    .map((section) => `- **${section}:** Chưa được trình bày rõ trong phản hồi của Gemini.`);
+  return `${note}\n\n${normalized}\n\n## Mục cần bổ sung\n${missingHeadings.join("\n")}`;
+}
+
+function parseModelResponse(text) {
   if (typeof text !== "string" || !text.trim()) {
     throw new Error("Gemini không trả về nội dung văn bản.");
   }
@@ -238,7 +298,6 @@ function parseModelResponse(text, subject) {
 
   if (status === "@@STATUS: FOUND@@") {
     if (!body) throw new Error("Gemini trả về bản tóm tắt trống.");
-    if (subject === "Toán") validateMathSummary(body);
     return { found: true, summary: body, message: "", suggestions: [] };
   }
 
@@ -259,6 +318,21 @@ function parseModelResponse(text, subject) {
   }
 
   throw new Error("Gemini trả về định dạng không hợp lệ; không tìm thấy trạng thái xác minh.");
+}
+
+function generateGeminiContent(input, missingMathSections = []) {
+  return ai.models.generateContent({
+    model: MODEL,
+    contents: makePrompt(input, missingMathSections),
+    config: {
+      systemInstruction: input.subject === "Toán"
+        ? `${SYSTEM_INSTRUCTION}\n\n${MATH_LESSON_GUIDANCE}`
+        : SYSTEM_INSTRUCTION,
+      ...(ENABLE_GOOGLE_SEARCH ? { tools: [{ googleSearch: {} }] } : {}),
+      maxOutputTokens: 3000,
+      abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    },
+  });
 }
 
 function getErrorStatus(error) {
@@ -335,7 +409,7 @@ async function summarize(request, response, corsHeaders) {
   }
 
   const normalizedInput = { ...input, lesson };
-  const cacheVersion = normalizedInput.subject === "Toán" ? "math-structured-v1" : "general-v1";
+  const cacheVersion = normalizedInput.subject === "Toán" ? "math-structured-v2" : "general-v1";
   const cacheKey = `${cacheVersion}|${makeCacheKey(normalizedInput)}`;
   const cachedResult = CACHE.get(cacheKey);
   if (cachedResult) {
@@ -346,18 +420,7 @@ async function summarize(request, response, corsHeaders) {
 
   let generated;
   try {
-    generated = await ai.models.generateContent({
-      model: MODEL,
-      contents: makePrompt(normalizedInput),
-      config: {
-        systemInstruction: input.subject === "Toán"
-          ? `${SYSTEM_INSTRUCTION}\n\n${MATH_LESSON_GUIDANCE}`
-          : SYSTEM_INSTRUCTION,
-        ...(ENABLE_GOOGLE_SEARCH ? { tools: [{ googleSearch: {} }] } : {}),
-        maxOutputTokens: 3000,
-        abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      },
-    });
+    generated = await generateGeminiContent(normalizedInput);
   } catch (error) {
     const mapped = getGeminiErrorResponse(error);
     console.error("Gemini error detail:", error?.message || error);
@@ -367,10 +430,31 @@ async function summarize(request, response, corsHeaders) {
 
   let summary;
   try {
-    summary = parseModelResponse(generated.text, normalizedInput.subject);
+    summary = parseModelResponse(generated.text);
   } catch (error) {
     console.error("Gemini response validation failed:", error.message);
-    return sendJson(response, 502, { detail: "Gemini trả về nội dung chưa đúng định dạng hoặc thiếu cấu trúc bài học Toán. Hãy thử lại." }, corsHeaders);
+    return sendJson(response, 502, { detail: "Gemini trả về nội dung không đúng định dạng xác minh. Hãy thử lại." }, corsHeaders);
+  }
+
+  if (normalizedInput.subject === "Toán" && summary.found) {
+    let missingSections = validateMathSummary(summary.summary);
+    if (missingSections.length) {
+      console.warn("Math response missing core sections; retrying once:", missingSections.join(", "));
+      try {
+        const retryGenerated = await generateGeminiContent(normalizedInput, missingSections);
+        const retrySummary = parseModelResponse(retryGenerated.text);
+        if (retrySummary.found) {
+          generated = retryGenerated;
+          summary = retrySummary;
+          missingSections = validateMathSummary(summary.summary);
+        } else {
+          console.warn("Math structure retry returned NOT_FOUND; keeping the initial summary.");
+        }
+      } catch (error) {
+        console.error("Math structure retry failed:", error?.message || error);
+      }
+    }
+    summary.summary = normalizeMathSummary(summary.summary, missingSections);
   }
 
   const result = {
