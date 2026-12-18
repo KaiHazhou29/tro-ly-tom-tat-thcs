@@ -239,7 +239,17 @@
       submitButton.disabled = true;
       document.getElementById("spinner").classList.remove("hidden");
       document.getElementById("button-label").textContent = "Đang phân tích và tổng hợp...";
-      setStatus("Đang chuẩn bị bản tóm tắt cho bạn. Có thể mất một chút thời gian nhé.", "info");
+      const progressMessages = [
+        "Đang tổng hợp kiến thức bài học...",
+        "Đang kiểm tra và định dạng công thức...",
+        "Đang hoàn thiện bản tóm tắt...",
+      ];
+      let progressIndex = 0;
+      setStatus(progressMessages[progressIndex], "info");
+      const progressTimer = setInterval(() => {
+        progressIndex = Math.min(progressIndex + 1, progressMessages.length - 1);
+        setStatus(progressMessages[progressIndex], "info");
+      }, 9_000);
       try {
         const response = await fetchWithTimeout(apiUrl("/api/summarize"), {
           method: "POST",
@@ -255,12 +265,13 @@
         statusBox.classList.add("hidden");
       } catch (error) {
         const message = error.name === "AbortError"
-          ? "Yêu cầu đang mất nhiều thời gian. Hãy chờ một chút rồi thử lại nhé."
+          ? "Yêu cầu quá thời gian chờ. Hãy thử lại hoặc rút gọn tên bài nhé."
           : error instanceof TypeError
             ? "Chưa kết nối được lúc này. Kiểm tra mạng rồi thử lại nhé."
             : error.message || "Chưa thể tạo bản tóm tắt. Vui lòng thử lại nhé.";
         setStatus(message, "error");
       } finally {
+        clearInterval(progressTimer);
         submitButton.disabled = false;
         document.getElementById("spinner").classList.add("hidden");
         document.getElementById("button-label").textContent = "Tra cứu & tóm tắt";
