@@ -8,9 +8,9 @@ dotenv.config({ path: path.join(__dirname, ".env") });
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT || 8000);
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY?.trim();
-const ENABLE_GOOGLE_SEARCH = process.env.ENABLE_GOOGLE_SEARCH === "true";
+const ENABLE_GOOGLE_SEARCH = process.env.ENABLE_SEARCH_GROUNDING === "true";
 const ai = API_KEY ? new GoogleGenAI({ apiKey: API_KEY }) : null;
 const CACHE = new Map();
 const MAX_CACHE_ENTRIES = 100;
@@ -206,13 +206,14 @@ function getGeminiErrorResponse(error) {
   if (status === 404 || /model .*not found|not supported for generatecontent/i.test(message)) {
     return {
       status: 502,
-      detail: `Không tìm thấy model "${MODEL}" hoặc model này không khả dụng cho API key hiện tại. Kiểm tra model được hỗ trợ trong Google AI Studio rồi đặt GEMINI_MODEL trong .env; nếu model gemini-2.5-flash tiếp tục báo 404, hãy chọn model Gemini mà tài khoản của bạn được cấp quyền.`,
+      detail: `Không tìm thấy model "${MODEL}" hoặc model này không khả dụng cho API key hiện tại. Kiểm tra model được hỗ trợ trong Google AI Studio rồi đặt GEMINI_MODEL trong .env.`,
     };
   }
   if (status === 400) {
+    const responseDetail = message || "Gemini không cung cấp thông tin chi tiết.";
     return {
       status: 502,
-      detail: `Gemini từ chối cấu hình/yêu cầu (HTTP 400). Kiểm tra model "${MODEL}" và quyền sử dụng Google Search Grounding cho API key/project.`,
+      detail: `Gemini từ chối cấu hình/yêu cầu (HTTP 400) với model "${MODEL}": ${responseDetail}`,
     };
   }
 
@@ -263,7 +264,6 @@ async function summarize(request, response) {
       config: {
         systemInstruction: SYSTEM_INSTRUCTION,
         ...(ENABLE_GOOGLE_SEARCH ? { tools: [{ googleSearch: {} }] } : {}),
-        temperature: 0.2,
         maxOutputTokens: 3000,
         abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       },

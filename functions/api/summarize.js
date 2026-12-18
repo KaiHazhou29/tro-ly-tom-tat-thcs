@@ -170,7 +170,7 @@ async function requestGemini({ apiKey, model, input, systemInstruction, enableGo
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
       contents: [{ role: "user", parts: [{ text: makePrompt(input, enableGoogleSearch) }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 3000 },
+      generationConfig: { maxOutputTokens: 3000 },
       ...(enableGoogleSearch ? { tools: [{ google_search: {} }] } : {}),
     }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -187,6 +187,7 @@ async function requestGemini({ apiKey, model, input, systemInstruction, enableGo
   if (!response.ok) {
     const error = new Error(data?.error?.message || `Gemini API request failed (HTTP ${response.status}).`);
     error.status = response.status;
+    error.responseBody = JSON.stringify(data?.error || data);
     throw error;
   }
   return data;
@@ -245,9 +246,10 @@ function getGeminiErrorResponse(error, model) {
     };
   }
   if (status === 400) {
+    const responseDetail = String(error?.responseBody || message || "Gemini không cung cấp thông tin chi tiết.");
     return {
       status: 502,
-      detail: `Gemini từ chối cấu hình/yêu cầu (HTTP 400). Kiểm tra model "${model}" và quyền sử dụng Google Search Grounding cho API key/project.`,
+      detail: `Gemini từ chối cấu hình/yêu cầu (HTTP 400) với model "${model}": ${responseDetail}`,
     };
   }
 
@@ -282,8 +284,8 @@ export async function onRequestPost({ request, env }) {
     });
   }
 
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
-  const enableGoogleSearch = env.ENABLE_GOOGLE_SEARCH === "true";
+  const model = env.GEMINI_MODEL || FALLBACK_MODEL;
+  const enableGoogleSearch = env.ENABLE_SEARCH_GROUNDING === "true";
   const systemInstruction = makeSystemInstruction(enableGoogleSearch);
   const normalizedInput = { ...input, lesson };
   const cacheKey = makeCacheKey(normalizedInput);

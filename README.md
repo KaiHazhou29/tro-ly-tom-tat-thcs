@@ -5,7 +5,7 @@ Trợ lý tóm tắt kiến thức THCS có giao diện tĩnh trong `public/` v�
 ## Deploy lên Cloudflare Pages
 
 1. Kết nối repository với Cloudflare Pages; để trống build command và đặt build output directory là `public` (đã cấu hình trong `wrangler.toml`).
-2. Trong **Settings → Variables and Secrets**, thêm `GEMINI_API_KEY` dưới dạng secret. Có thể đặt `GEMINI_MODEL` (mặc định `gemini-2.5-flash`) và `ENABLE_GOOGLE_SEARCH=true` nếu muốn bật Google Search Grounding.
+2. Trong **Settings → Variables and Secrets**, thêm `GEMINI_API_KEY` dưới dạng secret. Mặc định `GEMINI_MODEL` là `gemini-3.1-flash-lite`. Chỉ đặt `ENABLE_SEARCH_GROUNDING=true` nếu muốn bật Google Search Grounding và model/project của bạn hỗ trợ tính năng này.
 3. Deploy. Pages tự nhận các Functions trong `functions/api/`; endpoint sẵn có là `/api/health` và `/api/summarize`.
 
 Khi chạy Pages Functions cục bộ bằng Wrangler, đặt các giá trị phát triển trong `.dev.vars` (tệp này đã bị Git ignore). Không đưa API key vào mã frontend hoặc commit tệp chứa key.
@@ -17,7 +17,8 @@ Khi chạy Pages Functions cục bộ bằng Wrangler, đặt các giá trị ph
 
    ```env
    GEMINI_API_KEY=your_gemini_api_key
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_MODEL=gemini-3.1-flash-lite
+   ENABLE_SEARCH_GROUNDING=false
    ```
 
    Nếu `.env` đang chứa `CHATGPT_API_KEY` hoặc OpenAI key, không đổi tên/chép key đó thành `GEMINI_API_KEY`; hai loại key không dùng thay thế cho nhau.
@@ -34,7 +35,7 @@ Sau khi chỉnh `.env`, dừng server bằng `Ctrl+C` rồi chạy lại `npm st
 
 ## Tra cứu, quota và cache
 
-Khi bật `ENABLE_GOOGLE_SEARCH=true`, yêu cầu mới dùng Google Search Grounding. Kết quả được cache trong bộ nhớ (tối đa 100 bài) theo lớp, môn, bộ sách và tên bài đã chuẩn hóa; cache có thể bị xóa khi server/Worker khởi động lại. Nếu model chính gặp HTTP 503 hoặc 429, Function thử lại rồi fallback sang `gemini-3.1-flash-lite`. Gemini API và Search Grounding có quota/giới hạn theo tài khoản, model và project; không đảm bảo mọi yêu cầu đều miễn phí.
+Mặc định Google Search Grounding đã tắt; chỉ bật khi `ENABLE_SEARCH_GROUNDING=true`. Kết quả được cache trong bộ nhớ (tối đa 100 bài) theo lớp, môn, bộ sách và tên bài đã chuẩn hóa; cache có thể bị xóa khi server/Worker khởi động lại. Nếu model chính gặp HTTP 503 hoặc 429, Function thử lại rồi fallback sang `gemini-3.1-flash-lite`. Gemini API và Search Grounding có quota/giới hạn theo tài khoản, model và project; không đảm bảo mọi yêu cầu đều miễn phí.
 
 ## Bảo mật
 

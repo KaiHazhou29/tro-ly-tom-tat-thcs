@@ -1,5 +1,5 @@
 export function onRequestGet({ env }) {
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = env.GEMINI_MODEL || "gemini-3.1-flash-lite";
 
   return Response.json(
     {
