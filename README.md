@@ -6,7 +6,7 @@ Trợ lý có giao diện tĩnh trong `public/`, backend Node.js có thể chạ
 
 1. Kết nối repository với Cloudflare Pages; để trống build command và đặt build output directory là `public` (đã cấu hình trong `wrangler.toml`).
 2. Trong **Settings → Variables and Secrets**, thêm `GEMINI_API_KEY` dưới dạng secret. Có thể đặt `GEMINI_MODEL`; mặc định là `gemini-3.1-flash-lite`. Chỉ đặt `ENABLE_GOOGLE_SEARCH=true` nếu muốn bật Google Search Grounding. `ENABLE_SEARCH_GROUNDING` vẫn được chấp nhận làm tên cũ.
-3. Nếu muốn Pages Functions xử lý API, giữ `API_BASE_URL` rỗng trong `public/index.html`. Nếu dùng Render làm backend, đặt biến này thành URL Render; trên Render đặt `GEMINI_API_KEY`, `GEMINI_MODEL` và `ALLOWED_ORIGIN` bằng domain Pages đầy đủ, không có dấu `/` cuối.
+3. Nếu muốn Pages Functions xử lý API, giữ `API_BASE_URL` rỗng trong `public/index.html`. Nếu dùng Render làm backend, đặt biến này thành URL Render; trên Render đặt `GEMINI_API_KEY`, `GEMINI_MODEL` và `ALLOWED_ORIGIN` thành danh sách origin Pages chính/preview, phân tách bằng dấu phẩy, không có dấu `/` cuối. Để `ALLOWED_ORIGIN` rỗng hoặc chứa `*` sẽ cho phép mọi origin, chỉ nên dùng để thử nghiệm.
 4. Deploy. Pages tự nhận các Functions trong `functions/api/`; endpoint sẵn có là `/api/health` và `/api/summarize`.
 
 Khi chạy Pages Functions cục bộ bằng Wrangler, đặt các giá trị phát triển trong `.dev.vars` (tệp này đã bị Git ignore). Không đưa API key vào mã frontend hoặc commit tệp chứa key.

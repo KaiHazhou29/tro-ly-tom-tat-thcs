@@ -132,6 +132,7 @@
   <script>
     const API_BASE_URL = "https://tro-ly-tom-tat-thcs.onrender.com";
     const apiUrl = path => `${API_BASE_URL.replace(/\/$/, "")}${path}`;
+    const API_TIMEOUT_MS = 75_000;
     const form = document.getElementById("lesson-form");
     const statusBox = document.getElementById("status");
     const resultCard = document.getElementById("result-card");
@@ -139,6 +140,16 @@
     const submitButton = document.getElementById("submit-btn");
     let currentResult = null;
     let currentTitle = "";
+
+    async function fetchWithTimeout(url, options = {}) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
 
     function escapeHtml(value) {
       return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -200,9 +211,9 @@
       submitButton.disabled = true;
       document.getElementById("spinner").classList.remove("hidden");
       document.getElementById("button-label").textContent = "Đang phân tích và tổng hợp...";
-      setStatus("Đang phân tích nội dung và tạo bản tóm tắt. Có thể mất tới vài phút.", "info");
+      setStatus("Đang kết nối backend và phân tích nội dung. Render Free có thể cần thêm thời gian để khởi động sau khi nghỉ.", "info");
       try {
-        const response = await fetch(apiUrl("/api/summarize"), {
+        const response = await fetchWithTimeout(apiUrl("/api/summarize"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
@@ -212,7 +223,12 @@
         renderResult(data, `${payload.grade} · ${payload.subject} · ${payload.lesson}`, data.sources || []);
         statusBox.classList.add("hidden");
       } catch (error) {
-        setStatus(error.message || "Không kết nối được máy chủ Node. Hãy chạy lệnh npm start.", "error");
+        const message = error.name === "AbortError"
+          ? "Backend Render chưa phản hồi sau 75 giây. Có thể máy chủ đang khởi động; hãy đợi một chút rồi thử lại."
+          : error instanceof TypeError
+            ? "Không kết nối được backend. Render Free có thể đang thức dậy sau thời gian nghỉ; hãy chờ khoảng một phút rồi thử lại."
+            : error.message || "Không kết nối được backend. Vui lòng thử lại.";
+        setStatus(message, "error");
       } finally {
         submitButton.disabled = false;
         document.getElementById("spinner").classList.add("hidden");
@@ -257,13 +273,15 @@
     async function checkServer() {
       const modelStatus = document.getElementById("model-status");
       try {
-        const response = await fetch(apiUrl("/api/health"), { cache: "no-store" });
+        const response = await fetchWithTimeout(apiUrl("/api/health"), { cache: "no-store" });
         const data = await response.json();
         modelStatus.textContent = data.ready
           ? `Sẵn sàng · ${data.model}`
           : "Chưa cấu hình GEMINI_API_KEY phía máy chủ";
-      } catch {
-        modelStatus.textContent = "Không kết nối được API máy chủ";
+      } catch (error) {
+        modelStatus.textContent = error.name === "AbortError" || error instanceof TypeError
+          ? "Backend Render có thể đang khởi động; vui lòng chờ và thử lại"
+          : "Không kết nối được API máy chủ";
       }
     }
 

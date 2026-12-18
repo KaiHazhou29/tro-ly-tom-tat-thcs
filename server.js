@@ -10,7 +10,13 @@ const HOST = "0.0.0.0";
 const PORT = Number(process.env.PORT || 3000);
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY?.trim();
-const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "*";
+const ALLOWED_ORIGIN_VALUES = (process.env.ALLOWED_ORIGIN || "")
+  .split(",")
+  .map(normalizeOrigin)
+  .filter(Boolean);
+const ALLOW_ALL_ORIGINS = ALLOWED_ORIGIN_VALUES.length === 0
+  || ALLOWED_ORIGIN_VALUES.some((origin) => origin.includes("*"));
+const ALLOWED_ORIGINS = new Set(ALLOWED_ORIGIN_VALUES);
 const GOOGLE_SEARCH_SETTING = process.env.ENABLE_GOOGLE_SEARCH ?? process.env.ENABLE_SEARCH_GROUNDING;
 const ENABLE_GOOGLE_SEARCH = GOOGLE_SEARCH_SETTING === "true";
 const ai = API_KEY ? new GoogleGenAI({ apiKey: API_KEY }) : null;
@@ -89,18 +95,23 @@ function sendJson(response, status, data, headers = {}) {
   response.end(JSON.stringify(data));
 }
 
-function getCorsHeaders(request) {
-  const origin = request.headers.origin;
-  if (!origin) return {};
-  if (ALLOWED_ORIGIN !== "*" && origin !== ALLOWED_ORIGIN) return null;
+function normalizeOrigin(origin) {
+  return String(origin || "").trim().replace(/\/+$/, "");
+}
 
-  return {
-    "Access-Control-Allow-Origin": ALLOWED_ORIGIN === "*" ? "*" : origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-    "Access-Control-Max-Age": "86400",
+function getCorsConfiguration(request) {
+  const origin = normalizeOrigin(request.headers.origin);
+  const allowed = !origin || ALLOW_ALL_ORIGINS || ALLOWED_ORIGINS.has(origin);
+  const headers = {
     Vary: "Origin",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
   };
+  if (allowed && (origin || ALLOW_ALL_ORIGINS)) {
+    headers["Access-Control-Allow-Origin"] = ALLOW_ALL_ORIGINS ? "*" : origin;
+  }
+  return { allowed, headers };
 }
 
 async function readJson(request) {
@@ -376,45 +387,57 @@ async function summarize(request, response, corsHeaders) {
 }
 
 const server = http.createServer(async (request, response) => {
-  const url = new URL(request.url, `http://${HOST}:${PORT}`);
-  const isApiRoute = url.pathname === "/api/health" || url.pathname === "/api/summarize";
-  const corsHeaders = isApiRoute ? getCorsHeaders(request) : null;
+  const cors = getCorsConfiguration(request);
+  const corsHeaders = cors.headers;
 
-  if (isApiRoute && !corsHeaders) {
-    return sendJson(response, 403, { detail: "Origin không được phép truy cập API." });
-  }
-  if (isApiRoute && request.method === "OPTIONS") {
+  if (request.method === "OPTIONS") {
     response.writeHead(204, corsHeaders);
     return response.end();
   }
 
-  if (request.method === "GET" && url.pathname === "/") {
-    try {
-      const html = await fs.readFile(path.join(__dirname, "public", "index.html"));
-      response.writeHead(200, {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-      });
-      response.end(html);
-    } catch (error) {
-      console.error("Could not read index.html:", error.message);
-      sendJson(response, 500, { detail: "Không đọc được index.html." });
+  if (!cors.allowed) {
+    return sendJson(response, 403, { detail: "Origin không được phép truy cập API." }, corsHeaders);
+  }
+
+  try {
+    const url = new URL(request.url, `http://${HOST}:${PORT}`);
+    if (request.method === "GET" && url.pathname === "/") {
+      try {
+        const html = await fs.readFile(path.join(__dirname, "public", "index.html"));
+        response.writeHead(200, {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          ...corsHeaders,
+        });
+        response.end(html);
+      } catch (error) {
+        console.error("Could not read index.html:", error.message);
+        sendJson(response, 500, { detail: "Không đọc được index.html." }, corsHeaders);
+      }
+      return;
     }
-    return;
+
+    if (request.method === "GET" && url.pathname === "/api/health") {
+      return sendJson(response, 200, {
+        ready: Boolean(API_KEY),
+        provider: "Google Gemini",
+        model: MODEL,
+        cacheEntries: CACHE.size,
+      }, corsHeaders);
+    }
+    if (request.method === "POST" && url.pathname === "/api/summarize") {
+      return summarize(request, response, corsHeaders);
+    }
+    sendJson(response, 404, { detail: "Không tìm thấy đường dẫn." }, corsHeaders);
+  } catch (error) {
+    console.error("Unhandled request error:", error);
+    if (response.headersSent) {
+      response.destroy(error);
+      return;
+    }
+    sendJson(response, 500, { detail: "Đã xảy ra lỗi máy chủ. Vui lòng thử lại." }, corsHeaders);
   }
-  if (request.method === "GET" && url.pathname === "/api/health") {
-    return sendJson(response, 200, {
-      ready: Boolean(API_KEY),
-      provider: "Google Gemini",
-      model: MODEL,
-      cacheEntries: CACHE.size,
-    }, corsHeaders);
-  }
-  if (request.method === "POST" && url.pathname === "/api/summarize") {
-    return summarize(request, response, corsHeaders);
-  }
-  sendJson(response, 404, { detail: "Không tìm thấy đường dẫn." }, corsHeaders || {});
 });
 
 server.listen(PORT, HOST, () => {
