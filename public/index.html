@@ -130,6 +130,8 @@
   </main>
 
   <script>
+    const API_BASE_URL = "";
+    const apiUrl = path => `${API_BASE_URL.replace(/\/$/, "")}${path}`;
     const form = document.getElementById("lesson-form");
     const statusBox = document.getElementById("status");
     const resultCard = document.getElementById("result-card");
@@ -200,7 +202,7 @@
       document.getElementById("button-label").textContent = "Đang tìm nguồn và tổng hợp...";
       setStatus("Đang tra cứu web và tạo bản tóm tắt. Có thể mất tới vài phút.", "info");
       try {
-        const response = await fetch("/api/summarize", {
+        const response = await fetch(apiUrl("/api/summarize"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
@@ -255,7 +257,7 @@
     async function checkServer() {
       const modelStatus = document.getElementById("model-status");
       try {
-        const response = await fetch("/api/health", { cache: "no-store" });
+        const response = await fetch(apiUrl("/api/health"), { cache: "no-store" });
         const data = await response.json();
         modelStatus.textContent = data.ready
           ? `Sẵn sàng · ${data.model}`

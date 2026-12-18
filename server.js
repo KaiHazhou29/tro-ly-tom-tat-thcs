@@ -6,11 +6,12 @@ const { GoogleGenAI } = require("@google/genai");
 
 dotenv.config({ path: path.join(__dirname, ".env") });
 
-const HOST = "127.0.0.1";
-const PORT = Number(process.env.PORT || 8000);
+const HOST = "0.0.0.0";
+const PORT = Number(process.env.PORT || 3000);
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY?.trim();
-const ENABLE_GOOGLE_SEARCH = process.env.ENABLE_SEARCH_GROUNDING === "true";
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "*";
+const ENABLE_GOOGLE_SEARCH = process.env.ENABLE_GOOGLE_SEARCH === "true";
 const ai = API_KEY ? new GoogleGenAI({ apiKey: API_KEY }) : null;
 const CACHE = new Map();
 const MAX_CACHE_ENTRIES = 100;
@@ -54,13 +55,28 @@ SUGGESTIONS:
 - 3-5 tên bài gần nhất có căn cứ nếu có thể; nếu không đủ căn cứ thì không đoán tên bài.
 Không đưa nội dung tóm tắt khi trạng thái là NOT_FOUND. Không bao giờ bọc toàn bộ câu trả lời trong dấu code fence.`;
 
-function sendJson(response, status, data) {
+function sendJson(response, status, data, headers = {}) {
   response.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
+    ...headers,
   });
   response.end(JSON.stringify(data));
+}
+
+function getCorsHeaders(request) {
+  const origin = request.headers.origin;
+  if (!origin) return {};
+  if (ALLOWED_ORIGIN !== "*" && origin !== ALLOWED_ORIGIN) return null;
+
+  return {
+    "Access-Control-Allow-Origin": ALLOWED_ORIGIN === "*" ? "*" : origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
 }
 
 async function readJson(request) {
@@ -194,7 +210,7 @@ function getGeminiErrorResponse(error) {
   if (status === 401 || status === 403 || /API key not valid|invalid api key|permission denied/i.test(message)) {
     return {
       status: 401,
-      detail: "Gemini không chấp nhận key hoặc key chưa được cấp quyền. Hãy kiểm tra GEMINI_API_KEY trong .env bằng API key tạo tại Google AI Studio.",
+      detail: "Gemini không chấp nhận key hoặc key chưa được cấp quyền. Hãy kiểm tra GEMINI_API_KEY bằng API key tạo tại Google AI Studio.",
     };
   }
   if (status === 429 || /RESOURCE_EXHAUSTED|rate.?limit|quota/i.test(message)) {
@@ -206,7 +222,7 @@ function getGeminiErrorResponse(error) {
   if (status === 404 || /model .*not found|not supported for generatecontent/i.test(message)) {
     return {
       status: 502,
-      detail: `Không tìm thấy model "${MODEL}" hoặc model này không khả dụng cho API key hiện tại. Kiểm tra model được hỗ trợ trong Google AI Studio rồi đặt GEMINI_MODEL trong .env.`,
+      detail: `Không tìm thấy model "${MODEL}" hoặc model này không khả dụng cho API key hiện tại. Kiểm tra model được hỗ trợ trong Google AI Studio rồi đặt GEMINI_MODEL.`,
     };
   }
   if (status === 400) {
@@ -224,27 +240,27 @@ function getGeminiErrorResponse(error) {
   };
 }
 
-async function summarize(request, response) {
+async function summarize(request, response, corsHeaders) {
   let input;
   try {
     input = await readJson(request);
   } catch (error) {
-    return sendJson(response, error.statusCode || 400, { detail: error.message });
+    return sendJson(response, error.statusCode || 400, { detail: error.message }, corsHeaders);
   }
 
   if (!input || typeof input !== "object" || Array.isArray(input)) {
-    return sendJson(response, 422, { detail: "Dữ liệu yêu cầu phải là một đối tượng JSON hợp lệ." });
+    return sendJson(response, 422, { detail: "Dữ liệu yêu cầu phải là một đối tượng JSON hợp lệ." }, corsHeaders);
   }
 
   const lesson = typeof input.lesson === "string" ? input.lesson.trim() : "";
   if (!GRADES.has(input.grade) || !SUBJECTS.has(input.subject) || !BOOKS.has(input.book) || lesson.length < 2 || lesson.length > 300) {
-    return sendJson(response, 422, { detail: "Thông tin lớp, môn, bộ sách hoặc tên bài học không hợp lệ." });
+    return sendJson(response, 422, { detail: "Thông tin lớp, môn, bộ sách hoặc tên bài học không hợp lệ." }, corsHeaders);
   }
 
   if (!API_KEY || !ai) {
     return sendJson(response, 503, {
-      detail: "Chưa tìm thấy GEMINI_API_KEY trong file .env. Hãy thêm Gemini API key từ Google AI Studio, lưu file rồi khởi động lại Node server.",
-    });
+      detail: "Chưa cấu hình GEMINI_API_KEY trong biến môi trường của server. Hãy thêm Gemini API key từ Google AI Studio.",
+    }, corsHeaders);
   }
 
   const normalizedInput = { ...input, lesson };
@@ -253,7 +269,7 @@ async function summarize(request, response) {
   if (cachedResult) {
     CACHE.delete(cacheKey);
     CACHE.set(cacheKey, cachedResult);
-    return sendJson(response, 200, { ...cachedResult, cacheHit: true });
+    return sendJson(response, 200, { ...cachedResult, cacheHit: true }, corsHeaders);
   }
 
   let generated;
@@ -272,7 +288,7 @@ async function summarize(request, response) {
     const mapped = getGeminiErrorResponse(error);
     console.error("Gemini error detail:", error?.message || error);
     console.error(`Gemini API request failed (HTTP ${getErrorStatus(error) || "unknown"}).`);
-    return sendJson(response, mapped.status, { detail: mapped.detail });
+    return sendJson(response, mapped.status, { detail: mapped.detail }, corsHeaders);
   }
 
   let summary;
@@ -280,7 +296,7 @@ async function summarize(request, response) {
     summary = parseModelResponse(generated.text);
   } catch (error) {
     console.error("Gemini response validation failed:", error.message);
-    return sendJson(response, 502, { detail: "Gemini trả về nội dung chưa đúng định dạng xác minh. Hãy thử lại." });
+    return sendJson(response, 502, { detail: "Gemini trả về nội dung chưa đúng định dạng xác minh. Hãy thử lại." }, corsHeaders);
   }
 
   const result = {
@@ -293,11 +309,22 @@ async function summarize(request, response) {
     CACHE.delete(CACHE.keys().next().value);
   }
   CACHE.set(cacheKey, result);
-  return sendJson(response, 200, result);
+  return sendJson(response, 200, result, corsHeaders);
 }
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://${HOST}:${PORT}`);
+  const isApiRoute = url.pathname === "/api/health" || url.pathname === "/api/summarize";
+  const corsHeaders = isApiRoute ? getCorsHeaders(request) : null;
+
+  if (isApiRoute && !corsHeaders) {
+    return sendJson(response, 403, { detail: "Origin không được phép truy cập API." });
+  }
+  if (isApiRoute && request.method === "OPTIONS") {
+    response.writeHead(204, corsHeaders);
+    return response.end();
+  }
+
   if (request.method === "GET" && url.pathname === "/") {
     try {
       const html = await fs.readFile(path.join(__dirname, "public", "index.html"));
@@ -319,16 +346,16 @@ const server = http.createServer(async (request, response) => {
       provider: "Google Gemini",
       model: MODEL,
       cacheEntries: CACHE.size,
-    });
+    }, corsHeaders);
   }
   if (request.method === "POST" && url.pathname === "/api/summarize") {
-    return summarize(request, response);
+    return summarize(request, response, corsHeaders);
   }
-  sendJson(response, 404, { detail: "Không tìm thấy đường dẫn." });
+  sendJson(response, 404, { detail: "Không tìm thấy đường dẫn." }, corsHeaders || {});
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`App running at http://${HOST}:${PORT}`);
+  console.log(`App listening on ${HOST}:${PORT}`);
   console.log(`Gemini model: ${MODEL}`);
-  if (!API_KEY) console.warn("GEMINI_API_KEY is missing from .env");
+  if (!API_KEY) console.warn("GEMINI_API_KEY is missing from the environment.");
 });
