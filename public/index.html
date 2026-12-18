@@ -3,15 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#F8FAFC">
   <title>Trợ lý Tóm tắt Kiến thức THCS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
-          colors: { ink: "#172554", mist: "#f5f7fb" },
-          boxShadow: { soft: "0 18px 50px rgba(30, 41, 59, .08)" }
+          colors: { ink: "#0f172a", mist: "#F8FAFC", brand: "#2563eb" },
+          boxShadow: { soft: "0 8px 24px rgba(15, 23, 42, .05)" }
         }
       }
     };
@@ -26,107 +29,124 @@
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
   <style>
-    body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    .prose-content h2, .prose-content h3 { margin: 1.1rem 0 .45rem; color: #172554; font-weight: 700; }
-    .prose-content h2 { font-size: 1.15rem; }
+    body { font-family: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .prose-content { min-width: 0; overflow-wrap: anywhere; color: #334155; }
+    .prose-content h2, .prose-content h3 { margin: 1.5rem 0 .65rem; color: #0f172a; font-weight: 700; line-height: 1.4; }
+    .prose-content h2 { font-size: 1.25rem; }
     .prose-content h3 { font-size: 1.05rem; }
-    .prose-content p { margin: .55rem 0; line-height: 1.75; }
-    .prose-content ul, .prose-content ol { margin: .5rem 0 .75rem 1.3rem; list-style: disc; }
-    .prose-content li { margin: .25rem 0; }
-    .prose-content code { border-radius: .3rem; background: #eef2ff; padding: .12rem .3rem; }
+    .prose-content p { margin: .75rem 0; line-height: 1.85; }
+    .prose-content ul, .prose-content ol { margin: .6rem 0 1rem 1.4rem; }
+    .prose-content ul { list-style: disc; }
+    .prose-content ol { list-style: decimal; }
+    .prose-content li { margin: .35rem 0; padding-left: .15rem; line-height: 1.75; }
+    .prose-content blockquote { margin: 1rem 0; border-left: 3px solid #93c5fd; padding: .25rem 1rem; color: #475569; }
+    .prose-content code { border-radius: .35rem; background: #eff6ff; padding: .12rem .35rem; color: #1d4ed8; }
+    .prose-content pre, .prose-content table { max-width: 100%; overflow-x: auto; }
+    .prose-content mjx-container[display="true"] { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: .4rem 0 .8rem; }
+    .prose-content mjx-container:not([display="true"]) { max-width: 100%; }
+    button, select, input { -webkit-tap-highlight-color: transparent; }
     @media print {
       body { background: white !important; }
-      header, #setup-card, #form-card, .no-print { display: none !important; }
-      #result-card { box-shadow: none !important; border: 0 !important; }
+      header, #form-card, #status, .no-print { display: none !important; }
+      #result-card { display: block !important; box-shadow: none !important; border: 0 !important; }
       .answer-content.hidden { display: block !important; }
       main { max-width: none !important; padding: 0 !important; }
+      #result-content { padding: 0 !important; }
     }
   </style>
 </head>
-<body class="min-h-screen bg-mist text-slate-800">
-  <header class="relative overflow-hidden bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 text-white">
-    <div class="absolute -right-20 -top-32 h-96 w-96 rounded-full bg-white/10 blur-2xl"></div>
-    <div class="relative mx-auto max-w-5xl px-5 pb-12 pt-9 sm:px-8 sm:pt-12">
-      <div class="mb-8 flex items-center gap-3">
-        <div class="grid h-11 w-11 place-items-center rounded-2xl bg-white/15 text-2xl" aria-hidden="true">✦</div>
-        <span class="text-sm font-semibold tracking-wide text-indigo-100">HỌC TẬP THÔNG MINH · GDPT 2018</span>
+<body class="min-h-screen bg-mist text-slate-800 antialiased">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-lg font-extrabold text-blue-700" aria-hidden="true">T</div>
+        <div class="flex-1">
+          <p class="text-base font-bold tracking-tight text-slate-900">Trợ lý Tóm tắt Kiến thức</p>
+          <p class="text-xs font-medium text-slate-500">Dành cho học sinh THCS</p>
+        </div>
+        <span class="rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">GDPT 2018</span>
       </div>
-      <h1 class="max-w-3xl text-3xl font-extrabold leading-tight sm:text-4xl">Trợ lý Tóm tắt Kiến thức THCS</h1>
-      <p class="mt-3 max-w-2xl text-base leading-7 text-indigo-100 sm:text-lg">Tự tra cứu bài học, chắt lọc kiến thức trọng tâm và ôn tập nhanh — không cần tải tài liệu lên.</p>
+      <p class="mt-4 max-w-2xl text-sm leading-6 text-slate-600 sm:mt-3">Chọn bài học để khám phá kiến thức trọng tâm và ôn tập theo cách dễ nhớ.</p>
     </div>
   </header>
 
-  <main class="mx-auto -mt-5 max-w-5xl px-4 pb-16 sm:px-6">
-    <section id="setup-card" class="mb-5 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 shadow-soft sm:p-6">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 class="font-bold text-emerald-950">Google Gemini API · key được giữ phía máy chủ</h2>
-          <p class="mt-1 max-w-3xl text-sm leading-6 text-emerald-900">
-            Máy chủ đọc GEMINI_API_KEY và GEMINI_MODEL từ biến môi trường; key không được gửi xuống trình duyệt. Google Search Grounding và Gemini API có quota, giới hạn theo tài khoản/model.
-          </p>
-        </div>
-        <span id="model-status" class="shrink-0 text-sm font-semibold text-emerald-900">Đang kiểm tra kết nối...</span>
-      </div>
-    </section>
+  <span id="model-status" class="hidden" aria-hidden="true"></span>
 
-    <section id="form-card" class="rounded-3xl border border-slate-100 bg-white p-5 shadow-soft sm:p-8">
+  <main class="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+    <section id="form-card" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft sm:p-7">
       <div class="mb-6">
-        <h2 class="text-xl font-bold text-ink">Bạn muốn học bài nào?</h2>
-        <p class="mt-1 text-sm text-slate-500">Chọn thông tin bài học để nhận bản tóm tắt phù hợp chương trình THCS.</p>
+        <p class="text-xs font-bold uppercase tracking-[.16em] text-blue-700">BẮT ĐẦU HỌC</p>
+        <h1 class="mt-2 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Bạn muốn ôn tập bài nào?</h1>
+        <p class="mt-2 text-sm leading-6 text-slate-600">Chọn lớp, môn học và bộ sách để nội dung phù hợp hơn với bài học của bạn.</p>
       </div>
       <form id="lesson-form" class="space-y-5">
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid gap-4 md:grid-cols-3">
           <label class="block text-sm font-semibold text-slate-700">Khối lớp
-            <select id="grade" required class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-normal outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+            <select id="grade" required class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 font-normal text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100">
               <option value="Lớp 6">Lớp 6</option><option value="Lớp 7">Lớp 7</option>
               <option value="Lớp 8">Lớp 8</option><option value="Lớp 9">Lớp 9</option>
             </select>
           </label>
           <label class="block text-sm font-semibold text-slate-700">Môn học
-            <select id="subject" required class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-normal outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+            <select id="subject" required class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 font-normal text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100">
               <option>Toán</option><option>Ngữ văn</option><option>Khoa học tự nhiên</option>
               <option>Lịch sử và Địa lí</option><option>Tiếng Anh</option><option>Giáo dục công dân</option>
               <option>Tin học</option><option>Công nghệ</option>
             </select>
           </label>
-          <label class="block text-sm font-semibold text-slate-700 sm:col-span-2">Bộ sách giáo khoa
-            <select id="book" required class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-normal outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+          <label class="block text-sm font-semibold text-slate-700">Bộ sách giáo khoa
+            <select id="book" required class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 font-normal text-slate-800 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100">
               <option>Tự động (Tất cả bộ sách)</option><option>Kết nối tri thức với cuộc sống</option>
               <option>Chân trời sáng tạo</option><option>Cánh diều</option>
             </select>
           </label>
         </div>
-        <label class="block text-sm font-semibold text-slate-700">Tên bài học hoặc nội dung chỉ định
+        <label for="lesson" class="block text-sm font-semibold text-slate-700">Tên bài học hoặc nội dung cần ôn
           <input id="lesson" required minlength="2" maxlength="300" autocomplete="off"
-            placeholder="Ví dụ: Bài 5: Phép nhân và phép chia số tự nhiên"
-            class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100">
+            placeholder="Ví dụ: Bài 5 – Phân số"
+            class="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 font-normal text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100">
         </label>
-        <div class="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
-          <button id="submit-btn" type="submit" class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 font-bold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">
+        <div class="-mt-2">
+          <p class="mb-2 text-xs font-medium text-slate-500">Gợi ý nhanh</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-lesson-suggestion="Phân số" class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200">Phân số</button>
+            <button type="button" data-lesson-suggestion="Phương trình bậc nhất" class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200">Phương trình bậc nhất</button>
+            <button type="button" data-lesson-suggestion="Tam giác đồng dạng" class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200">Tam giác đồng dạng</button>
+            <button type="button" data-lesson-suggestion="Ôn tập chương" class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-200">Ôn tập chương</button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
+          <button id="submit-btn" type="submit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60">
             <span id="button-label">Tra cứu & tóm tắt</span>
             <svg id="spinner" class="hidden h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
           </button>
-          <span class="text-xs leading-5 text-slate-500">Đối chiếu nội dung theo lớp, môn và bộ sách; thời gian xử lý có thể khác nhau.</span>
+          <span class="text-xs leading-5 text-slate-500">Bản tóm tắt giúp bạn ghi nhớ ý chính và tự tin ôn tập.</span>
         </div>
       </form>
     </section>
 
-    <div id="status" role="status" aria-live="polite" class="mt-5 hidden rounded-2xl px-5 py-4 text-sm"></div>
-    <section id="result-card" class="mt-6 hidden overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-soft">
-      <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-        <div>
-          <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">BÀI TÓM TẮT CỦA BẠN</p>
-          <h2 id="result-title" class="mt-1 text-xl font-bold text-ink"></h2>
+    <div id="status" role="status" aria-live="polite" class="mt-5 hidden rounded-2xl border px-4 py-3.5 text-sm"></div>
+    <section id="result-card" class="mt-6 hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-soft">
+      <div class="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+        <div class="min-w-0">
+          <p class="text-xs font-bold uppercase tracking-[.14em] text-blue-700">GHI CHÚ BÀI HỌC</p>
+          <h2 id="result-title" class="mt-1.5 text-lg font-bold leading-snug text-slate-900 sm:text-xl"></h2>
         </div>
         <div class="no-print flex flex-wrap gap-2">
-          <button id="copy-btn" type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50">Sao chép</button>
-          <button id="word-btn" type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50">Tải Word</button>
-          <button id="pdf-btn" type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50">Xuất PDF</button>
+          <button id="copy-btn" type="button" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-blue-50">
+            <span aria-hidden="true">⧉</span>Sao chép
+          </button>
+          <button id="word-btn" type="button" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-blue-50">
+            <span aria-hidden="true">⇩</span>Tải Word
+          </button>
+          <button id="pdf-btn" type="button" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
+            <span aria-hidden="true">⎙</span>In / Lưu PDF
+          </button>
         </div>
       </div>
-      <div id="result-content" class="space-y-7 px-5 py-6 sm:px-8 sm:py-8"></div>
+      <div id="result-content" class="min-w-0 space-y-7 px-5 py-6 sm:px-8 sm:py-8"></div>
     </section>
-    <footer class="mt-8 text-center text-xs leading-5 text-slate-400">AI có thể nhầm; hãy đối chiếu nội dung với sách giáo khoa và hướng dẫn của giáo viên.</footer>
+    <footer class="mt-7 pb-5 text-center text-xs leading-5 text-slate-500">Học từng chút mỗi ngày, bạn sẽ tiến bộ hơn! Hãy đối chiếu với sách giáo khoa khi cần.</footer>
   </main>
 
   <script>
@@ -158,8 +178,8 @@
     }
 
     function setStatus(message, kind) {
-      statusBox.className = "mt-5 rounded-2xl px-5 py-4 text-sm " +
-        (kind === "error" ? "border border-rose-200 bg-rose-50 text-rose-800" : "border border-indigo-200 bg-indigo-50 text-indigo-900");
+      statusBox.className = "mt-5 rounded-2xl border px-4 py-3.5 text-sm " +
+        (kind === "error" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-blue-100 bg-blue-50 text-blue-900");
       statusBox.textContent = message;
       statusBox.classList.remove("hidden");
     }
@@ -197,6 +217,14 @@
       resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
+    document.querySelectorAll("[data-lesson-suggestion]").forEach(button => {
+      button.addEventListener("click", () => {
+        const lessonInput = document.getElementById("lesson");
+        lessonInput.value = button.dataset.lessonSuggestion;
+        lessonInput.focus();
+      });
+    });
+
     form.addEventListener("submit", async event => {
       event.preventDefault();
       statusBox.classList.add("hidden");
@@ -211,7 +239,7 @@
       submitButton.disabled = true;
       document.getElementById("spinner").classList.remove("hidden");
       document.getElementById("button-label").textContent = "Đang phân tích và tổng hợp...";
-      setStatus("Đang kết nối backend và phân tích nội dung. Render Free có thể cần thêm thời gian để khởi động sau khi nghỉ.", "info");
+      setStatus("Đang chuẩn bị bản tóm tắt cho bạn. Có thể mất một chút thời gian nhé.", "info");
       try {
         const response = await fetchWithTimeout(apiUrl("/api/summarize"), {
           method: "POST",
@@ -219,15 +247,18 @@
           body: JSON.stringify(payload)
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.detail || `Server trả lỗi HTTP ${response.status}.`);
+        if (!response.ok) {
+          console.error("Summary request failed:", data.detail || response.status);
+          throw new Error("Chưa thể tạo bản tóm tắt lúc này. Hãy thử lại nhé.");
+        }
         renderResult(data, `${payload.grade} · ${payload.subject} · ${payload.lesson}`, data.sources || []);
         statusBox.classList.add("hidden");
       } catch (error) {
         const message = error.name === "AbortError"
-          ? "Backend Render chưa phản hồi sau 75 giây. Có thể máy chủ đang khởi động; hãy đợi một chút rồi thử lại."
+          ? "Yêu cầu đang mất nhiều thời gian. Hãy chờ một chút rồi thử lại nhé."
           : error instanceof TypeError
-            ? "Không kết nối được backend. Render Free có thể đang thức dậy sau thời gian nghỉ; hãy chờ khoảng một phút rồi thử lại."
-            : error.message || "Không kết nối được backend. Vui lòng thử lại.";
+            ? "Chưa kết nối được lúc này. Kiểm tra mạng rồi thử lại nhé."
+            : error.message || "Chưa thể tạo bản tóm tắt. Vui lòng thử lại nhé.";
         setStatus(message, "error");
       } finally {
         submitButton.disabled = false;
@@ -271,17 +302,10 @@
     });
 
     async function checkServer() {
-      const modelStatus = document.getElementById("model-status");
       try {
-        const response = await fetchWithTimeout(apiUrl("/api/health"), { cache: "no-store" });
-        const data = await response.json();
-        modelStatus.textContent = data.ready
-          ? `Sẵn sàng · ${data.model}`
-          : "Chưa cấu hình GEMINI_API_KEY phía máy chủ";
+        await fetchWithTimeout(apiUrl("/api/health"), { cache: "no-store" });
       } catch (error) {
-        modelStatus.textContent = error.name === "AbortError" || error instanceof TypeError
-          ? "Backend Render có thể đang khởi động; vui lòng chờ và thử lại"
-          : "Không kết nối được API máy chủ";
+        console.info("Initial readiness check did not complete.", error);
       }
     }
 
