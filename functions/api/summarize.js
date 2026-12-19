@@ -1,6 +1,6 @@
 const FALLBACK_MODEL = "gemini-3.1-flash-lite";
 const MAX_CACHE_ENTRIES = 100;
-const REQUEST_TIMEOUT_MS = 180_000;
+const REQUEST_TIMEOUT_MS = 28_000;
 const CACHE = new Map();
 
 const GRADES = new Set(["Lớp 6", "Lớp 7", "Lớp 8", "Lớp 9"]);
@@ -61,7 +61,7 @@ function normalizeText(value) {
 }
 
 function makeCacheKey(input) {
-  return [input.grade, input.subject, input.book, input.lesson]
+  return ["v2", input.grade, input.subject, input.book, input.lesson]
     .map(normalizeText)
     .join("|");
 }
@@ -92,6 +92,7 @@ ${enableGoogleSearch
     ? "Google Search được bật: hãy dùng công cụ này để tra cứu và đối chiếu tên bài, lớp, môn, bộ sách trước khi tóm tắt. Ưu tiên nguồn của Bộ GDĐT, nhà xuất bản sách giáo khoa và nguồn giáo dục đáng tin cậy; chỉ nói đã tra cứu hoặc xác minh khi có căn cứ từ kết quả tìm kiếm."
     : "Google Search không được bật: chỉ trả lời dựa trên kiến thức đã biết về Chương trình GDPT 2018 và các bộ sách giáo khoa nêu trên. Không nói hoặc ngụ ý rằng bạn đã tra cứu, tìm kiếm hay xác minh trên web; không bịa nguồn. Nếu không đủ chắc chắn để xác định bài học hoặc nội dung chính xác, hãy dùng trạng thái NOT_FOUND."}
 Không bịa tên bài, kiến thức, công thức, sự kiện, đáp án hoặc nguồn. Diễn đạt bằng lời mới, không sao chép nguyên văn dài từ sách.
+Trước khi trả lời, bắt buộc xác minh riêng và chính xác cả 4 yếu tố: khối lớp, môn học, bộ sách và số bài/tên bài. Chỉ sử dụng nguồn khớp với toàn bộ tổ hợp này; tuyệt đối không lấy tên bài hay kiến thức của lớp khác, môn khác hoặc bộ sách khác để thay thế. Khi người dùng chỉ nhập số bài như "Bài 7", hãy dùng Google Search tìm mục lục/chương trình tương ứng chính xác với khối lớp, môn và bộ sách đã chọn. Chỉ trả về FOUND nếu kết quả tìm kiếm đủ căn cứ xác nhận số bài và tên bài trong đúng phạm vi đó. Nếu không tìm được nguồn đối chiếu đáng tin cậy, hoặc có nhiều bài khả dĩ, hãy trả về NOT_FOUND và yêu cầu người dùng nhập thêm tên bài (không đoán và không tóm tắt).
 Nếu có đủ căn cứ để xác định bài học, dòng đầu tiên phải chính xác là @@STATUS: FOUND@@, sau đó trình bày bằng Markdown đủ bốn phần:
 ## 1. Mục tiêu / Khái quát bài học
 Nêu 2-3 ý ngắn về kiến thức, năng lực cần đạt.
@@ -101,7 +102,7 @@ Chia ý rõ ràng, dễ hiểu, phù hợp học sinh THCS.
 Nêu công thức LaTeX hoặc ghi nhớ cần thiết; nếu không có, ghi rõ "Không có công thức đặc thù; cần ghi nhớ ...".
 ## 4. Câu hỏi ôn tập nhanh
 Tạo 2-3 câu hỏi ngắn, mỗi câu kèm đáp án ngắn và chính xác.
-Nếu tên bài chung chung hoặc có nhiều khả năng, trước hết ưu tiên lớp, môn và bộ sách người dùng đã chọn. Chỉ chọn và tóm tắt kết quả phổ biến/phù hợp nhất khi có đủ căn cứ; nêu rõ giả định và gợi ý người dùng ghi rõ thêm tên bài/lớp/môn. Chỉ dùng trạng thái NOT_FOUND khi không đủ căn cứ xác định kết quả phù hợp trong phạm vi đã chọn. Khi đó, dòng đầu tiên phải chính xác là @@STATUS: NOT_FOUND@@. Sau đó xuất theo mẫu:
+Nếu tên bài chung chung hoặc có nhiều khả năng, không tự chọn kết quả phổ biến và không nêu giả định thay cho xác minh. Chỉ dùng trạng thái NOT_FOUND khi không đủ căn cứ xác định chính xác bài học trong phạm vi đã chọn. Khi đó, dòng đầu tiên phải chính xác là @@STATUS: NOT_FOUND@@. Sau đó xuất theo mẫu:
 MESSAGE: Lý do chưa xác minh được.
 SUGGESTIONS:
 - 3-5 tên bài gần nhất có căn cứ nếu có thể; nếu không đủ căn cứ thì không đoán tên bài.
@@ -162,7 +163,7 @@ function parseModelResponse(text) {
   throw new Error("Gemini trả về định dạng không hợp lệ; không tìm thấy trạng thái xác minh.");
 }
 
-async function requestGemini({ apiKey, model, input, systemInstruction, enableGoogleSearch }) {
+async function requestGemini({ apiKey, model, input, systemInstruction, enableGoogleSearch, signal }) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const response = await fetch(url, {
     method: "POST",
@@ -173,7 +174,7 @@ async function requestGemini({ apiKey, model, input, systemInstruction, enableGo
       generationConfig: { maxOutputTokens: 3000 },
       ...(enableGoogleSearch ? { tools: [{ google_search: {} }] } : {}),
     }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal,
   });
 
   let data;
@@ -194,18 +195,22 @@ async function requestGemini({ apiKey, model, input, systemInstruction, enableGo
 }
 
 async function generateWithFallback(options) {
+  const requestOptions = {
+    ...options,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  };
   try {
-    return { data: await requestGemini(options), model: options.model };
+    return { data: await requestGemini(requestOptions), model: options.model };
   } catch (error) {
     if (![429, 503].includes(Number(error.status))) throw error;
 
     try {
-      return { data: await requestGemini(options), model: options.model };
+      return { data: await requestGemini(requestOptions), model: options.model };
     } catch (retryError) {
       if (![429, 503].includes(Number(retryError.status)) || options.model === FALLBACK_MODEL) {
         throw retryError;
       }
-      const fallbackOptions = { ...options, model: FALLBACK_MODEL };
+      const fallbackOptions = { ...requestOptions, model: FALLBACK_MODEL };
       return { data: await requestGemini(fallbackOptions), model: FALLBACK_MODEL };
     }
   }
@@ -224,7 +229,7 @@ function getGeminiErrorResponse(error, model) {
   if (timedOut) {
     return {
       status: 504,
-      detail: "Gemini chưa phản hồi trong 3 phút. Thử lại sau; yêu cầu đã bị dừng ở phía ứng dụng.",
+      detail: "Gemini chưa phản hồi trong 28 giây. Thử lại sau; yêu cầu đã bị dừng ở phía ứng dụng.",
     };
   }
   if (status === 401 || status === 403 || /API key not valid|invalid api key|permission denied/i.test(message)) {
@@ -285,7 +290,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const model = env.GEMINI_MODEL || FALLBACK_MODEL;
-  const enableGoogleSearch = env.ENABLE_SEARCH_GROUNDING === "true";
+  const enableGoogleSearch = true;
   const systemInstruction = makeSystemInstruction(enableGoogleSearch);
   const normalizedInput = { ...input, lesson };
   const cacheKey = makeCacheKey(normalizedInput);
