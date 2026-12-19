@@ -10,13 +10,6 @@ const HOST = "0.0.0.0";
 const PORT = Number(process.env.PORT || 3000);
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY?.trim();
-<<<<<<< HEAD
-const ENABLE_GOOGLE_SEARCH = true;
-const ai = API_KEY ? new GoogleGenAI({ apiKey: API_KEY }) : null;
-const CACHE = new Map();
-const MAX_CACHE_ENTRIES = 100;
-const REQUEST_TIMEOUT_MS = 28_000;
-=======
 const ALLOWED_ORIGIN_VALUES = (process.env.ALLOWED_ORIGIN || "")
   .split(",")
   .map(normalizeOrigin)
@@ -24,14 +17,11 @@ const ALLOWED_ORIGIN_VALUES = (process.env.ALLOWED_ORIGIN || "")
 const ALLOW_ALL_ORIGINS = ALLOWED_ORIGIN_VALUES.length === 0
   || ALLOWED_ORIGIN_VALUES.some((origin) => origin.includes("*"));
 const ALLOWED_ORIGINS = new Set(ALLOWED_ORIGIN_VALUES);
-const GOOGLE_SEARCH_SETTING = process.env.ENABLE_GOOGLE_SEARCH ?? process.env.ENABLE_SEARCH_GROUNDING;
-const ENABLE_GOOGLE_SEARCH = GOOGLE_SEARCH_SETTING === "true";
 const ai = API_KEY ? new GoogleGenAI({ apiKey: API_KEY }) : null;
 const CACHE = new Map();
 const MAX_CACHE_ENTRIES = 100;
 const CACHE_TTL_MS = 5 * 60_000;
-const REQUEST_TIMEOUT_MS = 20_000;
->>>>>>> e14a1998dc97fcb0285638722e84a3cbfbf02e6e
+const REQUEST_TIMEOUT_MS = 50_000;
 
 const GRADES = new Set(["Lớp 6", "Lớp 7", "Lớp 8", "Lớp 9"]);
 const SUBJECTS = new Set([
@@ -51,36 +41,18 @@ const BOOKS = new Set([
   "Cánh diều",
 ]);
 
-<<<<<<< HEAD
-const SYSTEM_INSTRUCTION = `Bạn là trợ lý học tập THCS Việt Nam, am hiểu chính xác Chương trình GDPT 2018 và nội dung sách giáo khoa THCS thuộc các bộ Kết nối tri thức với cuộc sống, Chân trời sáng tạo, Cánh diều. Trình bày kiến thức chính xác, phù hợp lứa tuổi, bám sát chương trình và sách giáo khoa; không tự bịa kiến thức, tên bài, đáp án hoặc nguồn.
-${ENABLE_GOOGLE_SEARCH
-    ? "Google Search được bật: hãy dùng công cụ này để tra cứu và đối chiếu tên bài, lớp, môn, bộ sách trước khi tóm tắt. Ưu tiên nguồn của Bộ GDĐT, nhà xuất bản sách giáo khoa và nguồn giáo dục đáng tin cậy; chỉ nói đã tra cứu hoặc xác minh khi có căn cứ từ kết quả tìm kiếm."
-    : "Google Search không được bật: chỉ trả lời dựa trên kiến thức đã biết về Chương trình GDPT 2018 và các bộ sách giáo khoa nêu trên. Không nói hoặc ngụ ý rằng bạn đã tra cứu, tìm kiếm hay xác minh trên web; không bịa nguồn. Nếu không đủ chắc chắn để xác định bài học hoặc nội dung chính xác, hãy dùng trạng thái NOT_FOUND."}
-Không bịa tên bài, kiến thức, công thức, sự kiện, đáp án hoặc nguồn. Diễn đạt bằng lời mới, không sao chép nguyên văn dài từ sách.
-Trước khi trả lời, bắt buộc xác minh riêng và chính xác cả 4 yếu tố: khối lớp, môn học, bộ sách và số bài/tên bài. Chỉ sử dụng nguồn khớp với toàn bộ tổ hợp này; tuyệt đối không lấy tên bài hay kiến thức của lớp khác, môn khác hoặc bộ sách khác để thay thế. Khi người dùng chỉ nhập số bài như "Bài 7", hãy dùng Google Search tìm mục lục/chương trình tương ứng chính xác với khối lớp, môn và bộ sách đã chọn. Chỉ trả về FOUND nếu kết quả tìm kiếm đủ căn cứ xác nhận số bài và tên bài trong đúng phạm vi đó. Nếu không tìm được nguồn đối chiếu đáng tin cậy, hoặc có nhiều bài khả dĩ, hãy trả về NOT_FOUND và yêu cầu người dùng nhập thêm tên bài (không đoán và không tóm tắt).
-Nếu có đủ căn cứ để xác định bài học, dòng đầu tiên phải chính xác là @@STATUS: FOUND@@, sau đó trình bày bằng Markdown đủ bốn phần:
-## 1. Mục tiêu / Khái quát bài học
-Nêu 2-3 ý ngắn về kiến thức, năng lực cần đạt.
-## 2. Kiến thức trọng tâm
-Chia ý rõ ràng, dễ hiểu, phù hợp học sinh THCS.
-## 3. Công thức / Ghi nhớ quan trọng
-Nêu công thức LaTeX hoặc ghi nhớ cần thiết; nếu không có, ghi rõ "Không có công thức đặc thù; cần ghi nhớ ...".
-## 4. Câu hỏi ôn tập nhanh
-Tạo 2-3 câu hỏi ngắn, mỗi câu kèm đáp án ngắn và chính xác.
-Nếu tên bài chung chung hoặc có nhiều khả năng, không tự chọn kết quả phổ biến và không nêu giả định thay cho xác minh. Chỉ dùng trạng thái NOT_FOUND khi không đủ căn cứ xác định chính xác bài học trong phạm vi đã chọn. Khi đó, dòng đầu tiên phải chính xác là @@STATUS: NOT_FOUND@@. Sau đó xuất theo mẫu:
-MESSAGE: Lý do chưa xác minh được.
-SUGGESTIONS:
-- 3-5 tên bài gần nhất có căn cứ nếu có thể; nếu không đủ căn cứ thì không đoán tên bài.
-Không đưa nội dung tóm tắt khi trạng thái là NOT_FOUND. Không bao giờ bọc toàn bộ câu trả lời trong dấu code fence.`;
-=======
-const SYSTEM_INSTRUCTION = `Bạn là trợ lý học tập THCS Việt Nam. Trả lời chính xác, phù hợp GDPT 2018; không bịa tên bài, kiến thức, đáp án hay nguồn, và không sao chép nguyên văn dài.
-Nếu xác định được bài, dòng đầu phải là @@STATUS: FOUND@@. Với môn không phải Toán, dùng Markdown ngắn gọn theo mục tiêu, kiến thức trọng tâm, công thức/ghi nhớ, 2-3 câu hỏi kèm đáp án.
-Nếu chưa đủ căn cứ, dòng đầu phải là @@STATUS: NOT_FOUND@@, sau đó ghi MESSAGE: và SUGGESTIONS:; không viết tóm tắt hoặc đoán tên bài. Không dùng code fence.`;
->>>>>>> e14a1998dc97fcb0285638722e84a3cbfbf02e6e
+const SYSTEM_INSTRUCTION = `Bạn là trợ lý học tập THCS Việt Nam, am hiểu Chương trình GDPT 2018. Không bịa tên bài, kiến thức, đáp án hoặc nguồn; không sao chép nguyên văn dài từ sách.
+BẮT BUỘC dùng Google Search Grounding và làm lần lượt:
+1. Tra cứu chính xác mục lục SGK GDPT 2018 theo đúng khối lớp, môn học, bộ sách và số bài/tên bài mà người dùng cung cấp. Ưu tiên nguồn chính thức của Bộ GDĐT, nhà xuất bản và nguồn giáo dục đáng tin cậy.
+2. Đối chiếu chéo tên bài, mục tiêu và nội dung chính từ kết quả tìm kiếm. Không dùng nguồn của lớp, môn, bộ sách hoặc bài khác để thay thế.
+3. Chỉ tóm tắt nội dung bài đã xác minh. Nếu không tìm thấy nguồn xác thực, nguồn không khớp đầy đủ các thông tin, hoặc không chắc chắn tên bài, trả về NOT_FOUND; không đoán, không viết nội dung tóm tắt.
+Khi không xác minh được, nội dung MESSAGE phải ghi chính xác: "Chưa xác minh được đúng tên bài học trong SGK, vui lòng nhập kèm tên bài đầy đủ".
+Khi đã xác minh đủ căn cứ, dòng đầu tiên phải chính xác là @@STATUS: FOUND@@, sau đó trình bày bằng Markdown theo cấu trúc phù hợp môn học. Với môn không phải Toán: mục tiêu/khái quát, kiến thức trọng tâm, công thức/ghi nhớ, 2-3 câu hỏi kèm đáp án. Với Toán, tuân thủ hướng dẫn riêng bên dưới.
+Khi chưa xác minh được, dòng đầu tiên phải chính xác là @@STATUS: NOT_FOUND@@, sau đó xuất MESSAGE: và SUGGESTIONS:; không đưa nội dung tóm tắt, không bọc toàn bộ câu trả lời trong code fence.`;
 
 const MATH_LESSON_GUIDANCE = `TOÁN THCS — trình bày súc tích bằng gạch đầu dòng.
-- Không có tài liệu Toán nội bộ trong repo. Không giả vờ trích dẫn/tra cứu; tại mục 7 nêu rõ căn cứ và phần ví dụ/giải thích bổ sung.
-- Chỉ kết luận khi phù hợp lớp, môn, bộ sách; nêu giả định nếu dùng cách trình bày chung. Nếu cốt lõi chưa chắc, dùng NOT_FOUND.
+- Repo không có tài liệu Toán nội bộ. Tại mục 7 nêu rõ căn cứ từ kết quả Google Search và phần ví dụ/giải thích bổ sung; không giả vờ trích dẫn hoặc tra cứu.
+- Chỉ kết luận khi đã xác minh đúng lớp, môn, bộ sách và bài; không nêu giả định thay cho xác minh. Nếu cốt lõi chưa chắc, dùng NOT_FOUND.
 - Định nghĩa/định lý/tính chất phải nêu giả thiết, kết luận, điều kiện xác định, miền giá trị; giữ đúng dấu, đơn vị và chiều suy ra. Tách công thức tổng quát khỏi ví dụ; giải từng bước, kiểm tra điều kiện và kết quả, nêu lỗi thường gặp sát bài.
 - FOUND dùng đúng thứ tự:
 ## 1. Mục tiêu bài học
@@ -216,13 +188,8 @@ function isRetryableError(error) {
 
 function makePrompt(input, missingMathSections = [], retryFormat = false) {
   const bookInstruction = input.book === "Tự động (Tất cả bộ sách)"
-    ? "Chọn cách trình bày phổ biến phù hợp; nêu giả định nếu các bộ sách khác nhau."
-    : ENABLE_GOOGLE_SEARCH
-      ? `Ưu tiên xác minh đúng bộ sách "${input.book}".`
-      : `Ưu tiên nội dung đúng với bộ sách "${input.book}".`;
-  const verificationInstruction = ENABLE_GOOGLE_SEARCH
-    ? "Dùng tìm kiếm để xác minh; nếu chưa đủ căn cứ, chọn NOT_FOUND."
-    : "Dựa trên kiến thức đã biết; không nói đã tra cứu web hoặc bịa nguồn.";
+    ? "Đối chiếu bộ sách phù hợp với mục lục tìm được."
+    : `Chỉ xác minh nội dung đúng với bộ sách "${input.book}".`;
   const retryInstruction = [
     missingMathSections.length
       ? `Lần tạo lại duy nhất: bổ sung/đặt tiêu đề rõ cho các mục ${missingMathSections.join(", ")}; giữ nguyên nội dung đúng, không bịa.`
@@ -235,7 +202,8 @@ function makePrompt(input, missingMathSections = [], retryFormat = false) {
   return `Tóm tắt đúng bài học THCS (GDPT 2018), ngắn gọn và bằng gạch đầu dòng.
 Lớp: ${input.grade} | Môn: ${input.subject} | Bộ sách: ${input.book}
 Bài: ${input.lesson}
-${bookInstruction} ${verificationInstruction}${retryInstruction ? `\n${retryInstruction}` : ""}`;
+Trước tiên dùng Google Search tra mục lục SGK đúng lớp, môn, bộ sách và bài số/tên bài; sau đó đối chiếu tên bài, mục tiêu và nội dung chính từ nguồn đáng tin cậy. ${bookInstruction}
+Không dùng thông tin từ lớp, môn, bộ sách hoặc bài khác. Chỉ tóm tắt sau khi đã xác minh chính xác bài học; nếu không có nguồn xác thực hoặc không chắc chắn tên bài, trả về NOT_FOUND với thông báo yêu cầu nhập tên bài đầy đủ.${retryInstruction ? `\n${retryInstruction}` : ""}`;
 }
 
 function extractSources(responseData) {
@@ -353,7 +321,7 @@ function parseModelResponse(text) {
   throw new Error("Gemini trả về định dạng không hợp lệ; không tìm thấy trạng thái xác minh.");
 }
 
-function generateGeminiContent(input, missingMathSections = [], retryFormat = false) {
+function generateGeminiContent(input, missingMathSections = [], retryFormat = false, signal) {
   return ai.models.generateContent({
     model: MODEL,
     contents: makePrompt(input, missingMathSections, retryFormat),
@@ -361,9 +329,9 @@ function generateGeminiContent(input, missingMathSections = [], retryFormat = fa
       systemInstruction: input.subject === "Toán"
         ? `${SYSTEM_INSTRUCTION}\n\n${MATH_LESSON_GUIDANCE}`
         : SYSTEM_INSTRUCTION,
-      ...(ENABLE_GOOGLE_SEARCH ? { tools: [{ googleSearch: {} }] } : {}),
+      tools: [{ googleSearch: {} }],
       maxOutputTokens: input.subject === "Toán" ? 1500 : 900,
-      abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      abortSignal: signal,
     },
   });
 }
@@ -382,11 +350,7 @@ function getGeminiErrorResponse(error) {
   if (timedOut) {
     return {
       status: 504,
-<<<<<<< HEAD
-      detail: "Gemini chưa phản hồi trong 28 giây. Thử lại sau; yêu cầu đã bị dừng ở phía ứng dụng.",
-=======
-      detail: "Gemini chưa phản hồi trong 20 giây. Vui lòng thử lại với tên bài ngắn gọn hơn.",
->>>>>>> e14a1998dc97fcb0285638722e84a3cbfbf02e6e
+      detail: "Gemini chưa phản hồi trong 50 giây. Thử lại sau; yêu cầu đã dừng ở phía ứng dụng.",
     };
   }
   if (status === 401 || status === 403 || /API key not valid|invalid api key|permission denied/i.test(message)) {
@@ -446,13 +410,14 @@ async function summarize(request, response, corsHeaders) {
   }
 
   const normalizedInput = { ...input, lesson };
-  const cacheVersion = normalizedInput.subject === "Toán" ? "math-structured-v2" : "general-v1";
+  const cacheVersion = normalizedInput.subject === "Toán" ? "math-structured-v3" : "general-v2";
   const cacheKey = `${cacheVersion}|${makeCacheKey(normalizedInput)}`;
   const cachedResult = getCachedResult(cacheKey);
   if (cachedResult) {
     return sendJson(response, 200, { ...cachedResult, cacheHit: true }, corsHeaders);
   }
 
+  const geminiSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   let generated;
   let summary;
   let initialGenerated;
@@ -465,6 +430,7 @@ async function summarize(request, response, corsHeaders) {
         normalizedInput,
         attempt && initialSummary?.found ? missingSections : [],
         retryFormat,
+        geminiSignal,
       );
     } catch (error) {
       if (attempt === 0 && isRetryableError(error)) {
@@ -525,13 +491,24 @@ async function summarize(request, response, corsHeaders) {
     summary.summary = normalizeMathSummary(summary.summary, missingSections);
   }
 
+  const sources = extractSources(generated);
+  if (!sources.length) {
+    summary = {
+      found: false,
+      summary: "",
+      message: "Chưa xác minh được đúng tên bài học trong SGK, vui lòng nhập kèm tên bài đầy đủ",
+      suggestions: [],
+    };
+  }
+  const groundingMetadata = generated.candidates?.[0]?.groundingMetadata || null;
   const result = {
     ...summary,
-    sources: extractSources(generated),
+    sources,
+    groundingMetadata,
     model: generated.modelVersion || MODEL,
     cacheHit: false,
   };
-  storeCachedResult(cacheKey, result);
+  if (sources.length) storeCachedResult(cacheKey, result);
   return sendJson(response, 200, result, corsHeaders);
 }
 

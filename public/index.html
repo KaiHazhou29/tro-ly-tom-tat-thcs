@@ -152,7 +152,7 @@
   <script>
     const API_BASE_URL = "https://tro-ly-tom-tat-thcs.onrender.com";
     const apiUrl = path => `${API_BASE_URL.replace(/\/$/, "")}${path}`;
-    const API_TIMEOUT_MS = 75_000;
+    const API_TIMEOUT_MS = 90_000;
     const form = document.getElementById("lesson-form");
     const statusBox = document.getElementById("status");
     const resultCard = document.getElementById("result-card");
@@ -196,19 +196,19 @@
       document.getElementById("result-title").textContent = title;
       resultCard.classList.remove("hidden");
 
+      const sourceList = Array.isArray(sources) ? sources : [];
+      const sourceHtml = sourceList.length ? `<section><h3 class="mb-3 text-lg font-bold text-ink">Nguồn tham khảo</h3><ul class="space-y-2 text-sm">${sourceList.map(source => `<li><a class="break-words text-indigo-700 underline hover:text-indigo-900" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.title)}</a></li>`).join("")}</ul></section>` : "";
       if (!data.found) {
         const suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
         resultContent.innerHTML = `<div class="rounded-2xl border border-amber-200 bg-amber-50 p-5">
           <h3 class="font-bold text-amber-950">Chưa xác minh được bài học</h3>
           <p class="mt-2 text-sm leading-6 text-amber-900">${escapeHtml(data.message || "Tên bài có thể chưa chính xác hoặc chưa đủ thông tin.")}</p>
           ${suggestions.length ? `<p class="mt-4 text-sm font-semibold text-amber-950">Có thể bạn muốn tìm:</p><ul class="mt-2 list-inside list-disc space-y-1 text-sm text-amber-900">${suggestions.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : ""}
-        </div>`;
+        </div>${sourceHtml}`;
         resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
 
-      const sourceList = Array.isArray(sources) ? sources : [];
-      const sourceHtml = sourceList.length ? `<section><h3 class="mb-3 text-lg font-bold text-ink">Nguồn tham khảo</h3><ul class="space-y-2 text-sm">${sourceList.map(source => `<li><a class="break-words text-indigo-700 underline hover:text-indigo-900" href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.title)}</a></li>`).join("")}</ul></section>` : `<p class="text-xs text-slate-500">Không có liên kết nguồn kèm theo; hãy đối chiếu với sách giáo khoa.</p>`;
       resultContent.innerHTML = `
         <section class="prose-content text-sm text-slate-700">${safeMarkdown(data.summary)}</section>
         ${data.cacheHit ? `<p class="text-xs text-emerald-700">Đã lấy kết quả từ bộ nhớ đệm.</p>` : ""}
