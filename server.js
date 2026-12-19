@@ -11,12 +11,16 @@ const PORT = Number(process.env.PORT || 3000);
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY?.trim();
 const ENABLE_GOOGLE_SEARCH = process.env.ENABLE_GOOGLE_SEARCH === "true";
-const ALLOWED_ORIGIN_VALUES = (process.env.ALLOWED_ORIGIN || "")
-  .split(",")
-  .map(normalizeOrigin)
-  .filter(Boolean);
-const ALLOW_ALL_ORIGINS = ALLOWED_ORIGIN_VALUES.length === 0
-  || ALLOWED_ORIGIN_VALUES.some((origin) => origin.includes("*"));
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://ai-tom-tat.pages.dev",
+  "http://localhost:8788",
+  "http://localhost:3000",
+];
+const ALLOWED_ORIGIN_VALUES = [...new Set([
+  ...DEFAULT_ALLOWED_ORIGINS,
+  ...(process.env.ALLOWED_ORIGIN || "").split(",").map(normalizeOrigin).filter(Boolean),
+])];
+const ALLOW_ALL_ORIGINS = ALLOWED_ORIGIN_VALUES.some((origin) => origin.includes("*"));
 const ALLOWED_ORIGINS = new Set(ALLOWED_ORIGIN_VALUES);
 const ai = API_KEY ? new GoogleGenAI({ apiKey: API_KEY }) : null;
 const CACHE = new Map();
@@ -117,8 +121,8 @@ function getCorsConfiguration(request) {
   const allowed = !origin || ALLOW_ALL_ORIGINS || ALLOWED_ORIGINS.has(origin);
   const headers = {
     Vary: "Origin",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type,Authorization",
     "Access-Control-Max-Age": "86400",
   };
   if (allowed && (origin || ALLOW_ALL_ORIGINS)) {
@@ -542,6 +546,9 @@ async function summarize(request, response, corsHeaders) {
 const server = http.createServer(async (request, response) => {
   const cors = getCorsConfiguration(request);
   const corsHeaders = cors.headers;
+  for (const [name, value] of Object.entries(corsHeaders)) {
+    response.setHeader(name, value);
+  }
 
   if (request.method === "OPTIONS") {
     response.writeHead(204, corsHeaders);
@@ -580,7 +587,7 @@ const server = http.createServer(async (request, response) => {
       }, corsHeaders);
     }
     if (request.method === "POST" && url.pathname === "/api/summarize") {
-      return summarize(request, response, corsHeaders);
+      return await summarize(request, response, corsHeaders);
     }
     sendJson(response, 404, { detail: "Không tìm thấy đường dẫn." }, corsHeaders);
   } catch (error) {
