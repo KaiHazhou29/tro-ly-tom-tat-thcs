@@ -1,6 +1,11 @@
-const FALLBACK_MODEL = "gemini-3.1-flash-lite";
+const DEFAULT_MODEL = "gemini-3.1-flash-lite";
 const MAX_CACHE_ENTRIES = 100;
+<<<<<<< HEAD
 const REQUEST_TIMEOUT_MS = 28_000;
+=======
+const CACHE_TTL_MS = 5 * 60_000;
+const REQUEST_TIMEOUT_MS = 20_000;
+>>>>>>> e14a1998dc97fcb0285638722e84a3cbfbf02e6e
 const CACHE = new Map();
 
 const GRADES = new Set(["Lớp 6", "Lớp 7", "Lớp 8", "Lớp 9"]);
@@ -20,6 +25,50 @@ const BOOKS = new Set([
   "Chân trời sáng tạo",
   "Cánh diều",
 ]);
+
+const MATH_LESSON_GUIDANCE = `TOÁN THCS — trả lời súc tích bằng gạch đầu dòng.
+- Repo không có tài liệu Toán nội bộ; mục 7 phải nêu rõ căn cứ và phần ví dụ/giải thích bổ sung. Không giả vờ trích dẫn hoặc tra cứu.
+- Chỉ kết luận khi phù hợp lớp, môn, bộ sách; nêu giả định nếu dùng cách trình bày chung. Nếu cốt lõi chưa chắc, dùng NOT_FOUND.
+- Định nghĩa/định lý/tính chất phải nêu giả thiết, kết luận, điều kiện xác định, miền giá trị; giữ đúng dấu, đơn vị và chiều suy ra. Tách công thức tổng quát khỏi ví dụ; giải từng bước, kiểm tra điều kiện/kết quả, nêu lỗi thường gặp sát bài.
+- FOUND dùng đúng thứ tự:
+## 1. Mục tiêu bài học
+## 2. Khởi động / Kết nối
+## 3. Hình thành kiến thức mới
+## 4. Ví dụ mẫu & Hướng dẫn giải
+## 5. Luyện tập - Vận dụng (2-3 câu, từ cơ bản đến nâng cao, kèm đáp án/gợi ý)
+## 6. Tổng kết nhanh / Sơ đồ ý (3-5 gạch đầu dòng)
+## 7. Căn cứ và phần bổ sung
+Mục 3-6 là cốt lõi; mục 1-2 có thể gộp/lược nếu không phù hợp. Mục 7 luôn ghi rõ căn cứ và phần bổ sung. Không bịa nội dung cho mục thiếu.`;
+
+const MATH_SUMMARY_SECTIONS = [
+  { key: "objectives", heading: "## 1. Mục tiêu bài học", aliases: ["muc tieu bai hoc", "muc tieu"] },
+  { key: "warmup", heading: "## 2. Khởi động / Kết nối", aliases: ["khoi dong ket noi", "khoi dong", "ket noi"] },
+  {
+    key: "knowledge",
+    heading: "## 3. Hình thành kiến thức mới",
+    aliases: ["hinh thanh kien thuc moi", "kien thuc trong tam", "kien thuc can nho", "kien thuc moi", "noi dung chinh", "kien thuc"],
+    required: true,
+  },
+  {
+    key: "example",
+    heading: "## 4. Ví dụ mẫu & Hướng dẫn giải",
+    aliases: ["vi du mau huong dan giai", "vi du va huong dan giai", "vi du huong dan giai", "vi du mau", "vi du", "huong dan giai"],
+    required: true,
+  },
+  {
+    key: "practice",
+    heading: "## 5. Luyện tập - Vận dụng",
+    aliases: ["luyen tap van dung", "bai tap van dung", "luyen tap", "bai tap", "van dung"],
+    required: true,
+  },
+  {
+    key: "recap",
+    heading: "## 6. Tổng kết nhanh / Sơ đồ ý",
+    aliases: ["tong ket nhanh so do y", "tong ket", "so do y", "ghi nho nhanh", "ghi nho"],
+    required: true,
+  },
+  { key: "evidence", heading: "## 7. Căn cứ và phần bổ sung", aliases: ["can cu va phan bo sung", "can cu", "nguon tham khao", "tai lieu tham khao"] },
+];
 
 function sendJson(status, data) {
   return Response.json(data, {
@@ -66,26 +115,19 @@ function makeCacheKey(input) {
     .join("|");
 }
 
-function makePrompt(input, enableGoogleSearch) {
-  const bookInstruction = input.book === "Tự động (Tất cả bộ sách)"
-    ? "Đối chiếu nội dung tương ứng với các bộ sách phổ biến; nêu rõ nếu nội dung khác nhau giữa các bộ khi có đủ căn cứ."
-    : enableGoogleSearch
-      ? `Ưu tiên xác minh đúng bộ sách "${input.book}".`
-      : `Ưu tiên nội dung đúng với bộ sách "${input.book}".`;
-  const verificationInstruction = enableGoogleSearch
-    ? "Dùng Google Search để xác minh đúng lớp, môn và bộ sách; ưu tiên trang chính thức của chương trình/nhà xuất bản. Nếu kết quả tìm kiếm không đủ để xác nhận, hãy dùng trạng thái NOT_FOUND và nêu rõ giới hạn. Gợi ý 3-5 tên bài gần đúng chỉ khi có căn cứ tra cứu; không tự đoán."
-    : "Dựa chính xác vào kiến thức Chương trình GDPT 2018 và sách giáo khoa THCS của các bộ Kết nối tri thức với cuộc sống, Chân trời sáng tạo, Cánh diều. Không khẳng định hoặc ngụ ý đã tìm kiếm/xác minh trên web, không bịa nguồn. Nếu không đủ chắc chắn về bài học hoặc nội dung, hãy dùng trạng thái NOT_FOUND và nêu rõ giới hạn. Chỉ gợi ý tên bài gần đúng khi có căn cứ; không tự đoán.";
-
-  return `Hãy xác định bài học trong Chương trình GDPT 2018 Việt Nam với thông tin sau:
-Khối lớp: ${input.grade}
-Môn học: ${input.subject}
-Bộ sách giáo khoa: ${input.book}
-Tên bài học hoặc nội dung chỉ định: ${input.lesson}
-
-${bookInstruction}
-${verificationInstruction}`;
+function getCachedResult(key) {
+  const entry = CACHE.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    CACHE.delete(key);
+    return null;
+  }
+  CACHE.delete(key);
+  CACHE.set(key, entry);
+  return entry.result;
 }
 
+<<<<<<< HEAD
 function makeSystemInstruction(enableGoogleSearch) {
   return `Bạn là trợ lý học tập THCS Việt Nam, am hiểu chính xác Chương trình GDPT 2018 và nội dung sách giáo khoa THCS thuộc các bộ Kết nối tri thức với cuộc sống, Chân trời sáng tạo, Cánh diều. Trình bày kiến thức chính xác, phù hợp lứa tuổi, bám sát chương trình và sách giáo khoa; không tự bịa kiến thức, tên bài, đáp án hoặc nguồn.
 ${enableGoogleSearch
@@ -107,6 +149,51 @@ MESSAGE: Lý do chưa xác minh được.
 SUGGESTIONS:
 - 3-5 tên bài gần nhất có căn cứ nếu có thể; nếu không đủ căn cứ thì không đoán tên bài.
 Không đưa nội dung tóm tắt khi trạng thái là NOT_FOUND. Không bao giờ bọc toàn bộ câu trả lời trong dấu code fence.`;
+=======
+function storeCachedResult(key, result) {
+  if (CACHE.size >= MAX_CACHE_ENTRIES) CACHE.delete(CACHE.keys().next().value);
+  CACHE.set(key, { result, expiresAt: Date.now() + CACHE_TTL_MS });
+}
+
+function isRetryableError(error) {
+  const status = Number(error?.status);
+  return error?.retryable === true
+    || error?.name === "TimeoutError"
+    || error?.name === "AbortError"
+    || error?.name === "TypeError"
+    || [408, 500, 502, 503, 504].includes(status)
+    || /ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENOTFOUND/i.test(String(error?.code || error?.message || ""));
+}
+
+function makePrompt(input, enableGoogleSearch, missingMathSections = [], retryFormat = false) {
+  const bookInstruction = input.book === "Tự động (Tất cả bộ sách)"
+    ? "Chọn cách trình bày phổ biến phù hợp; nêu giả định nếu các bộ sách khác nhau."
+    : `Ưu tiên đúng bộ sách "${input.book}".`;
+  const sourceInstruction = enableGoogleSearch
+    ? "Nếu dùng tìm kiếm, chỉ dựa vào nguồn đáng tin cậy; không đủ căn cứ thì NOT_FOUND."
+    : "Không nói hoặc ngụ ý đã tra cứu web; không bịa nguồn.";
+  const retryInstruction = [
+    missingMathSections.length
+      ? `Lần tạo lại duy nhất: bổ sung/đặt tiêu đề rõ cho các mục ${missingMathSections.join(", ")}; giữ nguyên nội dung đúng, không bịa.`
+      : "",
+    retryFormat
+      ? "Lần tạo lại duy nhất: bắt đầu bằng đúng @@STATUS: FOUND@@ hoặc @@STATUS: NOT_FOUND@@ và tuân thủ định dạng yêu cầu."
+      : "",
+  ].filter(Boolean).join("\n");
+
+  return `Tóm tắt đúng bài học THCS (GDPT 2018), ngắn gọn và bằng gạch đầu dòng.
+Lớp: ${input.grade} | Môn: ${input.subject} | Bộ sách: ${input.book}
+Bài: ${input.lesson}
+${bookInstruction} ${sourceInstruction}${retryInstruction ? `\n${retryInstruction}` : ""}`;
+}
+
+function makeSystemInstruction(enableGoogleSearch, subject) {
+  const generalInstruction = `Bạn là trợ lý học tập THCS Việt Nam. Trả lời chính xác, phù hợp GDPT 2018; không bịa kiến thức, tên bài, đáp án hay nguồn, không sao chép nguyên văn dài.
+FOUND: dòng đầu đúng @@STATUS: FOUND@@. Môn không phải Toán dùng Markdown ngắn gọn: mục tiêu, kiến thức trọng tâm, công thức/ghi nhớ, 2-3 câu hỏi kèm đáp án.
+NOT_FOUND: dòng đầu đúng @@STATUS: NOT_FOUND@@, sau đó MESSAGE: và SUGGESTIONS:; không tóm tắt hoặc đoán. Không dùng code fence.
+${enableGoogleSearch ? "Chỉ nói đã xác minh khi có căn cứ từ kết quả Google Search." : "Không nói hoặc ngụ ý đã tra cứu web; nếu chưa đủ căn cứ, chọn NOT_FOUND."}`;
+  return subject === "Toán" ? `${generalInstruction}\n\n${MATH_LESSON_GUIDANCE}` : generalInstruction;
+>>>>>>> e14a1998dc97fcb0285638722e84a3cbfbf02e6e
 }
 
 function extractSources(responseData) {
@@ -128,6 +215,67 @@ function extractSources(responseData) {
     }
   }
   return sources.slice(0, 10);
+}
+
+function normalizeMathHeading(line) {
+  return line
+    .trim()
+    .replace(/^#{1,6}\s*/, "")
+    .replace(/^\*\*(.*?)\*\*$/, "$1")
+    .replace(/^\d+(?:\.\d+)*\s*[.):\-]?\s*/, "")
+    .replace(/^[ivxlcdm]+[.)]\s*/i, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function findMathSection(line) {
+  const normalized = normalizeMathHeading(line);
+  return MATH_SUMMARY_SECTIONS.find((section) => section.aliases.some(
+    (alias) => normalized === alias || normalized.startsWith(`${alias} `),
+  ));
+}
+
+function validateMathSummary(body) {
+  const sectionsWithContent = new Set();
+  let currentSection = null;
+  let currentSectionHasContent = false;
+
+  for (const line of body.split(/\r?\n/)) {
+    const section = findMathSection(line);
+    if (section) {
+      if (currentSection && currentSectionHasContent) sectionsWithContent.add(currentSection);
+      currentSection = section.key;
+      currentSectionHasContent = false;
+    } else if (currentSection && line.trim()) {
+      currentSectionHasContent = true;
+    }
+  }
+  if (currentSection && currentSectionHasContent) sectionsWithContent.add(currentSection);
+
+  return MATH_SUMMARY_SECTIONS
+    .filter((section) => section.required && !sectionsWithContent.has(section.key))
+    .map((section) => section.heading.replace(/^##\s*\d+[.)]?\s*/, ""));
+}
+
+function normalizeMathSummary(body, missingSections = []) {
+  const normalized = body.split(/\r?\n/).map((line) => {
+    const section = findMathSection(line);
+    if (!section) return line;
+    const normalizedHeading = normalizeMathHeading(line);
+    return section.aliases.includes(normalizedHeading) ? section.heading : line;
+  }).join("\n").trim();
+
+  if (!missingSections.length) return normalized;
+  const note = `> **Lưu ý về cấu trúc:** Gemini chưa tách rõ ${missingSections.join(", ")} sau một lần tạo lại. Nội dung hiện có được giữ nguyên; hãy đối chiếu hoặc bổ sung các mục còn thiếu trước khi sử dụng.`;
+  const missingHeadings = missingSections
+    .map((section) => `- **${section}:** Chưa được trình bày rõ trong phản hồi của Gemini.`);
+  return `${note}\n\n${normalized}\n\n## Mục cần bổ sung\n${missingHeadings.join("\n")}`;
 }
 
 function parseModelResponse(text) {
@@ -163,15 +311,19 @@ function parseModelResponse(text) {
   throw new Error("Gemini trả về định dạng không hợp lệ; không tìm thấy trạng thái xác minh.");
 }
 
+<<<<<<< HEAD
 async function requestGemini({ apiKey, model, input, systemInstruction, enableGoogleSearch, signal }) {
+=======
+async function requestGemini({ apiKey, model, input, systemInstruction, enableGoogleSearch, missingMathSections = [], retryFormat = false }) {
+>>>>>>> e14a1998dc97fcb0285638722e84a3cbfbf02e6e
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents: [{ role: "user", parts: [{ text: makePrompt(input, enableGoogleSearch) }] }],
-      generationConfig: { maxOutputTokens: 3000 },
+      contents: [{ role: "user", parts: [{ text: makePrompt(input, enableGoogleSearch, missingMathSections, retryFormat) }] }],
+      generationConfig: { maxOutputTokens: input.subject === "Toán" ? 1500 : 900 },
       ...(enableGoogleSearch ? { tools: [{ google_search: {} }] } : {}),
     }),
     signal,
@@ -183,6 +335,7 @@ async function requestGemini({ apiKey, model, input, systemInstruction, enableGo
   } catch {
     const error = new Error("Gemini trả về phản hồi JSON không hợp lệ.");
     error.status = response.status;
+    error.retryable = true;
     throw error;
   }
   if (!response.ok) {
@@ -194,6 +347,7 @@ async function requestGemini({ apiKey, model, input, systemInstruction, enableGo
   return data;
 }
 
+<<<<<<< HEAD
 async function generateWithFallback(options) {
   const requestOptions = {
     ...options,
@@ -214,6 +368,10 @@ async function generateWithFallback(options) {
       return { data: await requestGemini(fallbackOptions), model: FALLBACK_MODEL };
     }
   }
+=======
+async function generateGeminiOnce(options) {
+  return { data: await requestGemini(options), model: options.model };
+>>>>>>> e14a1998dc97fcb0285638722e84a3cbfbf02e6e
 }
 
 function getErrorStatus(error) {
@@ -229,7 +387,11 @@ function getGeminiErrorResponse(error, model) {
   if (timedOut) {
     return {
       status: 504,
+<<<<<<< HEAD
       detail: "Gemini chưa phản hồi trong 28 giây. Thử lại sau; yêu cầu đã bị dừng ở phía ứng dụng.",
+=======
+      detail: "Gemini chưa phản hồi trong 20 giây. Vui lòng thử lại với tên bài ngắn gọn hơn.",
+>>>>>>> e14a1998dc97fcb0285638722e84a3cbfbf02e6e
     };
   }
   if (status === 401 || status === 403 || /API key not valid|invalid api key|permission denied/i.test(message)) {
@@ -289,42 +451,103 @@ export async function onRequestPost({ request, env }) {
     });
   }
 
+<<<<<<< HEAD
   const model = env.GEMINI_MODEL || FALLBACK_MODEL;
   const enableGoogleSearch = true;
   const systemInstruction = makeSystemInstruction(enableGoogleSearch);
+=======
+  const model = env.GEMINI_MODEL || DEFAULT_MODEL;
+  const googleSearchSetting = env.ENABLE_GOOGLE_SEARCH ?? env.ENABLE_SEARCH_GROUNDING;
+  const enableGoogleSearch = googleSearchSetting === "true";
+>>>>>>> e14a1998dc97fcb0285638722e84a3cbfbf02e6e
   const normalizedInput = { ...input, lesson };
-  const cacheKey = makeCacheKey(normalizedInput);
-  const cachedResult = CACHE.get(cacheKey);
+  const systemInstruction = makeSystemInstruction(enableGoogleSearch, normalizedInput.subject);
+  const cacheVersion = normalizedInput.subject === "Toán" ? "math-structured-v2" : "general-v1";
+  const cacheKey = `${cacheVersion}|${makeCacheKey(normalizedInput)}`;
+  const cachedResult = getCachedResult(cacheKey);
   if (cachedResult) {
-    CACHE.delete(cacheKey);
-    CACHE.set(cacheKey, cachedResult);
     return sendJson(200, { ...cachedResult, cacheHit: true });
   }
 
+  const generationOptions = {
+    apiKey,
+    model,
+    input: normalizedInput,
+    systemInstruction,
+    enableGoogleSearch,
+  };
   let generated;
-  try {
-    generated = await generateWithFallback({
-      apiKey,
-      model,
-      input: normalizedInput,
-      systemInstruction,
-      enableGoogleSearch,
-    });
-  } catch (error) {
-    const mapped = getGeminiErrorResponse(error, model);
-    console.error("Gemini request failed:", error?.message || error);
-    return sendJson(mapped.status, { detail: mapped.detail });
+  let summary;
+  let initialGenerated;
+  let initialSummary;
+  let missingSections = [];
+  let retryFormat = false;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      generated = await generateGeminiOnce({
+        ...generationOptions,
+        missingMathSections: attempt && initialSummary?.found ? missingSections : [],
+        retryFormat,
+      });
+    } catch (error) {
+      if (attempt === 0 && isRetryableError(error)) {
+        console.warn("Retrying transient Gemini request once:", error?.message || error);
+        continue;
+      }
+      if (initialSummary?.found) {
+        console.warn("Keeping initial math summary after structure retry failed:", error?.message || error);
+        generated = initialGenerated;
+        summary = initialSummary;
+        missingSections = validateMathSummary(summary.summary);
+        break;
+      }
+      const mapped = getGeminiErrorResponse(error, model);
+      console.error("Gemini request failed:", error?.message || error);
+      return sendJson(mapped.status, { detail: mapped.detail });
+    }
+
+    const responseText = (generated.data.candidates?.[0]?.content?.parts || [])
+      .map((part) => part.text || "")
+      .join("");
+    try {
+      summary = parseModelResponse(responseText);
+    } catch (error) {
+      console.error("Gemini response validation failed:", error.message);
+      if (attempt === 0) {
+        retryFormat = true;
+        continue;
+      }
+      if (initialSummary?.found) {
+        generated = initialGenerated;
+        summary = initialSummary;
+        missingSections = validateMathSummary(summary.summary);
+        break;
+      }
+      return sendJson(502, { detail: "Gemini trả về nội dung không đúng định dạng xác minh. Hãy thử lại." });
+    }
+
+    if (attempt === 0) {
+      initialGenerated = generated;
+      initialSummary = summary;
+    }
+    if (normalizedInput.subject === "Toán" && summary.found) {
+      missingSections = validateMathSummary(summary.summary);
+      if (attempt === 0 && missingSections.length) {
+        console.warn("Math response missing core sections; retrying once:", missingSections.join(", "));
+        continue;
+      }
+    }
+    if (attempt === 1 && !summary.found && initialSummary?.found) {
+      console.warn("Structure retry returned NOT_FOUND; keeping the initial math summary.");
+      generated = initialGenerated;
+      summary = initialSummary;
+      missingSections = validateMathSummary(summary.summary);
+    }
+    break;
   }
 
-  const responseText = (generated.data.candidates?.[0]?.content?.parts || [])
-    .map((part) => part.text || "")
-    .join("");
-  let summary;
-  try {
-    summary = parseModelResponse(responseText);
-  } catch (error) {
-    console.error("Gemini response validation failed:", error.message);
-    return sendJson(502, { detail: "Gemini trả về nội dung chưa đúng định dạng xác minh. Hãy thử lại." });
+  if (normalizedInput.subject === "Toán" && summary.found) {
+    summary.summary = normalizeMathSummary(summary.summary, missingSections);
   }
 
   const result = {
@@ -333,9 +556,6 @@ export async function onRequestPost({ request, env }) {
     model: generated.data.modelVersion || generated.model,
     cacheHit: false,
   };
-  if (CACHE.size >= MAX_CACHE_ENTRIES) {
-    CACHE.delete(CACHE.keys().next().value);
-  }
-  CACHE.set(cacheKey, result);
+  storeCachedResult(cacheKey, result);
   return sendJson(200, result);
 }
