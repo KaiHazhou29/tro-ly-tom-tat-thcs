@@ -259,7 +259,10 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
           console.error("Summary request failed:", data.detail || response.status);
-          throw new Error("Chưa thể tạo bản tóm tắt lúc này. Hãy thử lại nhé.");
+          const message = response.status === 429
+            ? "Hệ thống đang tạm quá tải lượt tra cứu, bạn đợi ít phút rồi thử lại nhé."
+            : "Chưa thể tạo bản tóm tắt lúc này. Hãy thử lại nhé.";
+          throw new Error(message);
         }
         renderResult(data, `${payload.grade} · ${payload.subject} · ${payload.lesson}`, data.sources || []);
         statusBox.classList.add("hidden");

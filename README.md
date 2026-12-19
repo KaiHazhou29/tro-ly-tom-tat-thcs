@@ -1,11 +1,11 @@
 # Trợ lý Tóm tắt Kiến thức THCS
 
-Trợ lý có giao diện tĩnh trong `public/`, backend Node.js có thể chạy trên Render và Cloudflare Pages Functions. Cả hai backend đều gọi Gemini phía máy chủ; API key không được gửi xuống trình duyệt. Mặc định model là `gemini-3.1-flash-lite`; Google Search Grounding luôn được bật để xác minh bài học.
+Trợ lý có giao diện tĩnh trong `public/`, backend Node.js có thể chạy trên Render và Cloudflare Pages Functions. Cả hai backend đều gọi Gemini phía máy chủ; API key không được gửi xuống trình duyệt. Mặc định model là `gemini-3.1-flash-lite`; Google Search Grounding tắt mặc định và chỉ bật khi `ENABLE_GOOGLE_SEARCH=true`.
 
 ## Deploy lên Cloudflare Pages
 
 1. Kết nối repository với Cloudflare Pages; để trống build command và đặt build output directory là `public` (đã cấu hình trong `wrangler.toml`).
-2. Trong **Settings → Variables and Secrets**, thêm `GEMINI_API_KEY` dưới dạng secret. Có thể đặt `GEMINI_MODEL`; mặc định là `gemini-3.1-flash-lite`. Google Search Grounding luôn được bật; model/project cần hỗ trợ tính năng này.
+2. Trong **Settings → Variables and Secrets**, thêm `GEMINI_API_KEY` dưới dạng secret. Có thể đặt `GEMINI_MODEL`; mặc định là `gemini-3.1-flash-lite`. Chỉ đặt `ENABLE_GOOGLE_SEARCH=true` nếu muốn bật Google Search Grounding.
 3. Nếu muốn Pages Functions xử lý API, giữ `API_BASE_URL` rỗng trong `public/index.html`. Nếu dùng Render làm backend, đặt biến này thành URL Render; trên Render đặt `GEMINI_API_KEY`, `GEMINI_MODEL` và `ALLOWED_ORIGIN` thành danh sách origin Pages chính/preview, phân tách bằng dấu phẩy, không có dấu `/` cuối. Để `ALLOWED_ORIGIN` rỗng hoặc chứa `*` sẽ cho phép mọi origin, chỉ nên dùng để thử nghiệm.
 4. Deploy. Pages tự nhận các Functions trong `functions/api/`; endpoint sẵn có là `/api/health` và `/api/summarize`.
 
@@ -19,6 +19,7 @@ Khi chạy Pages Functions cục bộ bằng Wrangler, đặt các giá trị ph
    ```env
    GEMINI_API_KEY=your_gemini_api_key
    GEMINI_MODEL=gemini-3.1-flash-lite
+   ENABLE_GOOGLE_SEARCH=false
    ALLOWED_ORIGIN=https://your-project.pages.dev
    ```
 
@@ -36,7 +37,7 @@ Sau khi chỉnh `.env`, dừng server bằng `Ctrl+C` rồi chạy lại `npm st
 
 ## Tra cứu, quota và cache
 
-Google Search Grounding luôn được bật để xác minh khối lớp, môn, bộ sách và số/tên bài; không đủ căn cứ thì hệ thống yêu cầu nhập tên bài đầy đủ thay vì đoán. Backend giới hạn tổng thời gian Gemini ở 50 giây và frontend chờ tối đa 90 giây. Kết quả được cache trong bộ nhớ (tối đa 100 bài) theo lớp, môn, bộ sách và tên bài đã chuẩn hóa; chỉ kết quả có nguồn grounding mới được lưu. Cache key được version hóa để loại bỏ các kết quả cũ và cache cũng bị xóa khi server/Worker khởi động lại. Repo không chứa sách giáo khoa nội bộ, vì vậy các phần giải thích/ví dụ cần được phân biệt với nội dung bài đã đối chiếu. Gemini API và Search Grounding có quota/giới hạn theo tài khoản, model và project; không đảm bảo mọi yêu cầu đều miễn phí.
+Google Search Grounding tắt mặc định; nếu bật nhưng Gemini trả HTTP 400 hoặc 429, backend thử lại một lần không kèm grounding. Không đủ căn cứ để xác định chính xác lớp, môn, bộ sách và tên bài thì hệ thống yêu cầu nhập tên bài đầy đủ thay vì đoán. Backend giới hạn tổng thời gian Gemini ở 50 giây và frontend chờ tối đa 90 giây. Kết quả thành công được cache trong bộ nhớ (tối đa 100 bài) theo lớp, môn, bộ sách và tên bài đã chuẩn hóa; cache key dùng version mới để loại bỏ kết quả cũ. Request thất bại không được cache. Cache bị xóa khi server/Worker khởi động lại. Gemini API và Search Grounding có quota/giới hạn theo tài khoản, model và project; không đảm bảo mọi yêu cầu đều miễn phí.
 
 ## Bảo mật
 
